@@ -1,4 +1,4 @@
-# Lifeforge V3.2
+# Lifeforge V3.3
 
 A free life counter for Commander, built as an installable Progressive Web App (PWA). No ads, accounts, subscriptions or paid content. Everything a player saves stays on their own device.
 
@@ -12,6 +12,12 @@ V3 builds on V2 and keeps its look, transaction engine, undo/redo, multi-touch h
 - **Saved decks.** Each deck stores its commanders, printing IDs, art framing, player name, deck name, color and partner, plus its own action shortcuts. Decks can be created, renamed, duplicated, deleted and loaded into any seat.
 - **Uploading your own image** still works as a fallback.
 - **Works as a PWA:** manifest, service worker, icons, and offline play.
+
+## V3.3: pinned favorites
+
+- **Pin any shortcut to a seat** with the ★ next to it in Action → Shortcuts. The seat then shows a ★ beside its name, or in its button column on compact side seats.
+- **Tap the ★ for a one-screen action:** the action's name, an amount you can adjust, a target picker (when the shortcut targets chosen players), the preview, and one big Apply button. That's 2 taps instead of about 5, and undo is still one tap.
+- **Pins are saved with the seat and its saved deck.**
 
 ## V3.2: second QA round
 
@@ -50,7 +56,7 @@ Any static host works. There's no backend and no API proxy, because Scryfall's A
 
 The site has to be served over HTTPS for the service worker and install prompt to work. All three hosts above provide HTTPS automatically.
 
-**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.2.0`) so installed copies pick up the new version.
+**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.3.0`) so installed copies pick up the new version.
 
 ## How the Scryfall integration follows the rules
 
@@ -94,7 +100,7 @@ Searches debounce for 400 ms. A new search cancels the previous one with `AbortC
 cd tests && python3 run_tests.py
 ```
 
-The last run passed 82 of 82 checks, including the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
+The last run passed 87 of 87 checks, including the V3.3 pinned favorites (2-tap apply, 1-tap undo, the ★ not covering + or − on compact seats), the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
 
 **Not yet tested against the live Scryfall API.** The build environment had no route to scryfall.com, so every test used the stand-in. Before release, deploy to a test URL and try this on a real phone:
 

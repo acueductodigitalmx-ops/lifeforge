@@ -179,6 +179,25 @@ async def main():
             await pg.locator('[data-drn]').first.fill('Superfriends v2')
             check('Rename deck updates linked seat', await pg.evaluate('__lf.S.players[0].deck') == 'Superfriends v2')
 
+            # ---- V3.3: pinned favorite on a panel ----
+            await pg.click('[data-view="act"]'); await pg.click('[data-k=src] button[data-v="0"]')
+            await pg.click('[data-pin][aria-label^="Pin Lifelink swing"]')
+            check('Pin a shortcut to a seat', await pg.evaluate('__lf.S.players[0].pin && __lf.S.players[0].pin.name') == 'Lifelink swing')
+            await pg.keyboard.press('Escape')
+            check('Pinned star shows on that panel only', await pg.is_visible('.p[data-i="0"] .pin-top') and not await pg.is_visible('.p[data-i="1"] .pin-top'))
+            l0 = await lives(pg)
+            await pg.click('.p[data-i="0"] .pin-top', force=True)
+            await pg.wait_for_selector('.quick #apply')
+            pv = await pg.inner_text('.pv')
+            await pg.click('#apply'); await pg.wait_for_timeout(300)
+            l1 = await lives(pg)
+            n = len(l0)
+            exp = [str(int(l0[0]) + 3 * (n - 1))] + [str(int(x) - 3) for x in l0[1:]]
+            check('Pinned action applies in 2 taps with a preview', l1 == exp and '→' in pv, f'{l0} → {l1}')
+            await pg.click('#toast button'); await pg.wait_for_timeout(200)
+            check('Pinned action undoes in one tap', await lives(pg) == l0)
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+
             # new 6-player game, load deck into seat 5
             await pg.click('.seg[data-k=n] button[data-v="6"]'); await pg.click('#ng'); await pg.click('#ng')
             await pg.wait_for_timeout(500)
@@ -204,6 +223,13 @@ async def main():
             check('Loading a deck keeps a manually chosen accent', s4['c'] == 5, str(s4['c']))
             check('Restoring the deck\'s saved name is an explicit option', await pg.locator('[data-usename="4"]').count() == 1)
             await pg.keyboard.press('Escape')
+            await pg.click('#orb', force=True); await pg.click('[data-view="act"]'); await pg.click('[data-k=src] button[data-v="2"]')
+            await pg.locator('[data-pin]').first.click(); await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
+            pin_side = await pg.evaluate("""(()=>{const b=document.querySelector('.p[data-i="2"] .pin-in');if(!b||b.hidden)return 'hidden';const r=b.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+              const p=document.querySelector('.p[data-i="2"]'),up=p.querySelector('.hit.up').getBoundingClientRect(),dn=p.querySelector('.hit.dn').getBoundingClientRect();
+              const a=document.elementFromPoint(up.x+up.width/2,up.y+up.height/2),c=document.elementFromPoint(dn.x+dn.width/2,dn.y+dn.height/2);
+              return (e&&e.closest('.pin-in')===b?'ok':'blocked')+'/'+(a&&a.closest('.hit.up')&&c&&c.closest('.hit.dn')?'hits-ok':'hits-blocked')})()""")
+            check('390×844: pinned star fits the compact side seat without covering + or −', pin_side == 'ok/hits-ok', pin_side)
             await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .chip[data-m=cmd]').click()")
             probe_js = '''(()=>{const c=document.querySelector('.p[data-i="2"] .cmd');const tiles=[...c.querySelectorAll('.tadd')];
               const labels=tiles.map(t=>t.querySelector('.tn').textContent+'|'+t.querySelector('.tw').textContent);

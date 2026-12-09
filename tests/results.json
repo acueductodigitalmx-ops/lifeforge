@@ -150,6 +150,26 @@
   "detail": ""
  },
  {
+  "check": "Pin a shortcut to a seat",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Pinned star shows on that panel only",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Pinned action applies in 2 taps with a preview",
+  "pass": true,
+  "detail": "['40', '40', '40', '40'] \u2192 ['49', '37', '37', '37']"
+ },
+ {
+  "check": "Pinned action undoes in one tap",
+  "pass": true,
+  "detail": ""
+ },
+ {
   "check": "New game keeps seat commanders and decks",
   "pass": true,
   "detail": ""
@@ -173,6 +193,11 @@
   "check": "Restoring the deck's saved name is an explicit option",
   "pass": true,
   "detail": ""
+ },
+ {
+  "check": "390\u00d7844: pinned star fits the compact side seat without covering + or \u2212",
+  "pass": true,
+  "detail": "ok/hits-ok"
  },
  {
   "check": "1363\u00d7936: side-seat damage picker \u2014 every source and \u2212 button reachable",
@@ -282,7 +307,7 @@
  {
   "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
   "pass": true,
-  "detail": "{'name': 'Retain Me', 'deckId': 'mxfk37hr03sth', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfk37hr03sth', 'cmd': 'a2', 'art': True}"
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxfkfy2z97h3t', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfkfy2z97h3t', 'cmd': 'a2', 'art': True}"
  },
  {
   "check": "Seat bank survives a reload",
