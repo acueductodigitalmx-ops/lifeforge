@@ -307,7 +307,7 @@
  {
   "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
   "pass": true,
-  "detail": "{'name': 'Retain Me', 'deckId': 'mxfl43wnex072', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfl43wnex072', 'cmd': 'a2', 'art': True}"
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxg1oar7t1wbt', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxg1oar7t1wbt', 'cmd': 'a2', 'art': True}"
  },
  {
   "check": "Seat bank survives a reload",
@@ -442,7 +442,7 @@
  {
   "check": "Dice and coin",
   "pass": true,
-  "detail": "d20: 16 / Coin: Heads"
+  "detail": "d20: 7 / Coin: Tails"
  },
  {
   "check": "Last one standing is detected and offers the recap",
@@ -467,7 +467,7 @@
  {
   "check": "Finishing saves the game with winner and recorded awards, then starts fresh",
   "pass": true,
-  "detail": "['Biggest hit'] \u00b7 ['40', '40', '40', '40']"
+  "detail": "['Biggest swing'] \u00b7 ['40', '40', '40', '40']"
  },
  {
   "check": "New game clears tax, Monarch and Initiative",
@@ -478,6 +478,36 @@
   "check": "Past games shows a win count",
   "pass": true,
   "detail": "Player 1 \u00b7 1 win"
+ },
+ {
+  "check": "Manual end with several alive: no winner preselected, save disabled",
+  "pass": true,
+  "detail": "preselected=0"
+ },
+ {
+  "check": "\"No winner\" saves a draw that does not count as a win",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Last-one-standing Recap stays on the table after the toast fades",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Undo that revives a player removes the Recap bar; redo brings it back",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Long awards wrap and stay above the footer",
+  "pass": true,
+  "detail": "{\"awards\": [\"Biggest swing\", \"Most life taken\"], \"bottom\": 1270, \"limit\": 1276}"
+ },
+ {
+  "check": "Saving the game clears the Recap bar",
+  "pass": true,
+  "detail": ""
  },
  {
   "check": "No JavaScript errors during the run",
