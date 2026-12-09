@@ -1,0 +1,277 @@
+[
+ {
+  "check": "Service worker installs and controls the page",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Search is debounced (4 keystrokes \u2192 1 request)",
+  "pass": true,
+  "detail": "1 request(s)"
+ },
+ {
+  "check": "Search filters to commander-eligible cards",
+  "pass": true,
+  "detail": "https://api.scryfall.com/cards/search?q=atra%20is%3Acommander&order=edhrec&unique=cards"
+ },
+ {
+  "check": "Requests send an Accept header",
+  "pass": true,
+  "detail": "application/json"
+ },
+ {
+  "check": "Results show name, type and colour identity",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Stale search is cancelled and only the latest results show",
+  "pass": true,
+  "detail": "aborted=1"
+ },
+ {
+  "check": "Alternate printings load (3 artworks)",
+  "pass": true,
+  "detail": "3"
+ },
+ {
+  "check": "Chosen printing is stored with its ID",
+  "pass": true,
+  "detail": "a2"
+ },
+ {
+  "check": "Accent suggested from colour identity (W \u2192 Dawn)",
+  "pass": true,
+  "detail": "4"
+ },
+ {
+  "check": "art_crop shows on the battlefield panel",
+  "pass": true,
+  "detail": "{\"w\": 626, \"src\": \"blob:\"}"
+ },
+ {
+  "check": "Selected artwork cached locally in IndexedDB (as a blob)",
+  "pass": true,
+  "detail": "1 cached, img src blob:"
+ },
+ {
+  "check": "Panel uses the art_crop image",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Artist credit for the chosen printing on the panel",
+  "pass": true,
+  "detail": "Illus. Artist Two \u00b7 \u00a9 WotC"
+ },
+ {
+  "check": "Card view shows normal image, artist, legal line and Scryfall link",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Art position and zoom adjust without altering the image",
+  "pass": true,
+  "detail": "['50% 80%', 'scale(1.5)']"
+ },
+ {
+  "check": "No filter applied to the artwork",
+  "pass": true,
+  "detail": "none"
+ },
+ {
+  "check": "Partner slot searches partner-eligible cards",
+  "pass": true,
+  "detail": "https://api.scryfall.com/cards/search?q=tym%20is%3Acommander%20keyword%3Apartner&order=edhrec&unique=cards"
+ },
+ {
+  "check": "Partner commanders show as split art with both artists credited",
+  "pass": true,
+  "detail": "2 imgs, Illus. Artist Four & Artist Five \u00b7 \u00a9 WotC"
+ },
+ {
+  "check": "\"Choose a Background\" commander searches Backgrounds",
+  "pass": true,
+  "detail": "https://api.scryfall.com/cards/search?q=giants%20t%3Abackground&order=edhrec&unique=cards"
+ },
+ {
+  "check": "Background paired with its commander",
+  "pass": true,
+  "detail": "['Wilson, Refined Grizzly', 'Raised by Giants']"
+ },
+ {
+  "check": "Double-faced card: each face has its own art and artist credit",
+  "pass": true,
+  "detail": "Illus. Artist Eight \u00b7 \u00a9 WotC \u2192 Illus. Artist Nine \u00b7 \u00a9 WotC"
+ },
+ {
+  "check": "Card view shows both faces",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Save deck stores commander, printing, art framing, name, colour",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Shortcut saved to the seat's deck, not globally",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Other seats do not see that deck's shortcuts",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Duplicate deck",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Delete deck (two-tap confirm)",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Rename deck updates linked seat",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "New game keeps seat commanders and decks",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Select a saved deck for a seat when starting a game",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "6 players: touch zones reachable over the artwork",
+  "pass": true,
+  "detail": "[true, true, true, true, true, true]"
+ },
+ {
+  "check": "6 players: life totals inside panel, glow and scrim present",
+  "pass": true,
+  "detail": "5 panels with art"
+ },
+ {
+  "check": "5 players: touch zones reachable over the artwork",
+  "pass": true,
+  "detail": "[true, true, true, true, true]"
+ },
+ {
+  "check": "5 players: life totals inside panel, glow and scrim present",
+  "pass": true,
+  "detail": "4 panels with art"
+ },
+ {
+  "check": "4 players: touch zones reachable over the artwork",
+  "pass": true,
+  "detail": "[true, true, true, true]"
+ },
+ {
+  "check": "4 players: life totals inside panel, glow and scrim present",
+  "pass": true,
+  "detail": "4 panels with art"
+ },
+ {
+  "check": "3 players: touch zones reachable over the artwork",
+  "pass": true,
+  "detail": "[true, true, true]"
+ },
+ {
+  "check": "3 players: life totals inside panel, glow and scrim present",
+  "pass": true,
+  "detail": "3 panels with art"
+ },
+ {
+  "check": "2 players: touch zones reachable over the artwork",
+  "pass": true,
+  "detail": "[true, true]"
+ },
+ {
+  "check": "2 players: life totals inside panel, glow and scrim present",
+  "pass": true,
+  "detail": "2 panels with art"
+ },
+ {
+  "check": "Undo out of order keeps poison consistent",
+  "pass": true,
+  "detail": "0"
+ },
+ {
+  "check": "Redo restores the change",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Commander action offers both partner commanders by name",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "21 partner commander damage is lethal and tracked per partner",
+  "pass": true,
+  "detail": "['1b']"
+ },
+ {
+  "check": "Game recovers after reload",
+  "pass": true,
+  "detail": "['19', '40', '1', '40']"
+ },
+ {
+  "check": "Two fingers hold-to-count on two seats at once",
+  "pass": true,
+  "detail": "['19', '40', '1', '40'] \u2192 ['19', '40', '7', '46']"
+ },
+ {
+  "check": "Offline: app opens from the service worker and play continues",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Offline: cached commander art still shows",
+  "pass": true,
+  "detail": "[True, True, True]"
+ },
+ {
+  "check": "Offline: search explains it needs a connection",
+  "pass": true,
+  "detail": "Could not reach Scryfall. You may be offline: check your connection, or upload your own image instead. Your game keeps working."
+ },
+ {
+  "check": "Offline: earlier searches still answer from cache",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "API error shows a message, game unaffected",
+  "pass": true,
+  "detail": "Scryfall returned an error. Try again, or upload your own image instead."
+ },
+ {
+  "check": "Rate limit (429): backs off, retries, then explains",
+  "pass": true,
+  "detail": "3 tries \u00b7 Scryfall is busy right now. Try again in a moment."
+ },
+ {
+  "check": "Missing artwork falls back cleanly and play continues",
+  "pass": true,
+  "detail": "has-art=False"
+ },
+ {
+  "check": "Manual image upload still works as a fallback",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "No JavaScript errors during the run",
+  "pass": true,
+  "detail": ""
+ }
+]

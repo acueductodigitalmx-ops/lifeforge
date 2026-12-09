@@ -1,0 +1,88 @@
+# Lifeforge V3
+
+A free life counter for Commander, built as an installable Progressive Web App (PWA). No ads, accounts, subscriptions or paid content. Everything a player saves stays on their own device.
+
+V3 builds on V2 and keeps its look, transaction engine, undo/redo, multi-touch handling, counters and game recovery. It adds:
+
+- **Commander search** through the Scryfall API. Searches filter to cards that can be your commander, and the second slot searches partners, Friends forever, Doctor's companions or Backgrounds to match the first commander.
+- **Choice of printing and artwork.** Each printing shows its set and artist. Double-faced cards let you choose which face's art to show.
+- **Battlefield art** using Scryfall's `art_crop` image. A separate dark layer sits over the art so totals stay readable; the artwork itself is never filtered, recolored or distorted. Players can adjust position and zoom (both are display settings only), and partner commanders get split art.
+- **Artist credit and © WotC** on every panel that shows art, plus a full card view (Scryfall's `normal` image) with a link to the card on Scryfall.
+- **Accent color suggested** from the commander's color identity.
+- **Saved decks.** Each deck stores its commanders, printing IDs, art framing, player name, deck name, color and partner, plus its own action shortcuts. Decks can be created, renamed, duplicated, deleted and loaded into any seat.
+- **Uploading your own image** still works as a fallback.
+- **Works as a PWA:** manifest, service worker, icons, and offline play.
+
+## Files
+
+```
+index.html             the whole app (HTML, CSS, JS — no build step)
+sw.js                  service worker (offline shell + art cache)
+manifest.webmanifest   install metadata
+icons/                 192, 512, maskable 512, apple-touch 180
+tests/                 Playwright suite + Scryfall stand-in (not needed in production)
+```
+
+## Deploy (free)
+
+Any static host works. There's no backend and no API proxy, because Scryfall's API can be called directly from browser JavaScript.
+
+- **Cloudflare Pages:** create a project, choose "Direct upload" and upload this folder (without `tests/`).
+- **GitHub Pages:** push the folder to a repo and enable Pages for the branch. The app uses relative paths, so it also works from a sub-path like `/lifeforge/`.
+- **Netlify:** drag the folder onto app.netlify.com/drop.
+
+The site has to be served over HTTPS for the service worker and install prompt to work. All three hosts above provide HTTPS automatically.
+
+**On each release,** bump `SHELL_CACHE` in `sw.js` (for example `lifeforge-shell-v3.0.1`) so installed copies pick up the new version.
+
+## How the Scryfall integration follows the rules
+
+Based on https://scryfall.com/docs/api (reviewed December 2026):
+
+| Requirement | What Lifeforge does |
+|---|---|
+| 50–100 ms between requests (~10/s) | All API calls go through one queue with at least 120 ms between them |
+| Avoid 429 errors | On a 429, it backs off for 1 s, then 2 s, then stops and shows a "Scryfall is busy" message |
+| Accept and User-Agent headers | Sends `Accept: application/json`; leaves the browser's own User-Agent alone, as the docs ask for browser JavaScript |
+| Cache data for at least 24 h | Search and printing results are cached for 24 h in IndexedDB; chosen card details are stored with the seat or deck |
+| No bulk scraping | Only searches the player types, plus the printings of a card they open. Nothing is downloaded in bulk |
+| No paywall | The app is entirely free |
+| No implied endorsement | Scryfall is credited as the data source, with a note that it doesn't endorse Lifeforge. No Scryfall logo is used |
+| Images: don't crop out artist or copyright, distort, blur, recolor or watermark | Full card images are shown unaltered. `art_crop` is scaled uniformly (zoom) and framed; nothing is filtered or stretched |
+| `art_crop` needs the artist and copyright shown in the same interface | Each panel shows "Illus. [artist] · © WotC" for the face shown, and the card view shows the full card |
+| Image hosts (*.scryfall.io) aren't rate-limited | Art is fetched once, saved as a blob in IndexedDB and in the service worker's art cache (capped at 150 images) |
+
+Searches debounce for 400 ms. A new search cancels the previous one with `AbortController`. Leaving the picker cancels anything still in flight.
+
+**Judgment call:** the dark layer over the art is a separate element on top of the image, not a filter applied to it. That's the usual way to keep text readable over card art, but it does darken how the art appears. If you'd rather avoid it, you can lower the opacity in `.scrim`.
+
+## Legal
+
+- The Game tab includes the Wizards of the Coast Fan Content Policy notice word for word, plus a statement that the app is free.
+- Card names, images and artwork are ™ and © Wizards of the Coast. Each artist is credited wherever their art appears.
+- Cached art stays on the player's own device and is never re-hosted or served to anyone else.
+- Before a public launch, read the Fan Content Policy (https://company.wizards.com/en/legal/fancontentpolicy) and Scryfall's guidelines again, because both can change. This isn't legal advice.
+
+## Offline behavior
+
+- The app shell, fonts and the art you've chosen are cached. Once loaded, the game works with no connection.
+- When offline, commander search shows a "you're offline" message, still returns searches made earlier from cache, and never interrupts a game.
+- If an image fails (missing, blocked or offline and not cached), the panel falls back to the plain glowing style.
+
+## Tests
+
+`tests/run_tests.py` uses Playwright and a local stand-in for Scryfall that returns the documented response format (`tests/mock_scryfall.py`). Install Playwright with `pip install playwright` and `playwright install chromium`, then run:
+
+```
+cd tests && python3 run_tests.py
+```
+
+The last run passed 55 of 55 checks. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
+
+**Not yet tested against the live Scryfall API.** The build environment had no route to scryfall.com, so every test used the stand-in. Before release, deploy to a test URL and try this on a real phone:
+
+1. Search "atraxa" and switch between printings.
+2. Pick Kraum and Tymna as partners.
+3. Pick Wilson and a Background.
+4. Pick Esika and flip to its other face.
+5. Turn on airplane mode, reload, and play a few turns.

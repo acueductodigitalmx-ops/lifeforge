@@ -1,0 +1,302 @@
+"""Lifeforge V3 browser tests. Serves the PWA on localhost and routes Scryfall traffic to mock_scryfall.Mock.
+Run: python3 run_tests.py  (needs playwright + chromium)"""
+import asyncio, subprocess, sys, os, time, json
+from playwright.async_api import async_playwright
+sys.path.insert(0, os.path.dirname(__file__))
+from mock_scryfall import Mock
+
+APP = os.path.join(os.path.dirname(__file__), '..')
+PORT = 8765
+URL = f'http://localhost:{PORT}/'
+OUT = os.path.join(os.path.dirname(__file__), 'shots')
+os.makedirs(OUT, exist_ok=True)
+results = []
+
+def check(name, ok, detail=''):
+    results.append((name, bool(ok), detail))
+    print(('PASS ' if ok else 'FAIL ') + name + (f' — {detail}' if detail else ''), flush=True)
+
+async def lives(pg):
+    return await pg.eval_on_selector_all('.p .num b', 'e=>e.map(x=>x.textContent)')
+
+async def open_seat(pg, i):
+    if await pg.is_visible('#sheet'):
+        await pg.keyboard.press('Escape')
+    await pg.click(f'.p[data-i="{i}"] .name', force=True)
+    await pg.wait_for_selector(f'details[data-pe="{i}"][open]')
+
+async def pick(pg, seat, slot, query, result_idx=0, print_idx=None, mock=None):
+    await pg.click(f'[data-find="{seat}:{slot}"]')
+    await pg.fill('#q', query)
+    await pg.wait_for_function("q => { const r=document.querySelector('#res'); return r && r.innerText.toLowerCase().includes(q) }", arg=query[:4].lower(), timeout=5000)
+    await pg.click(f'[data-res="{result_idx}"]')
+    await pg.wait_for_selector('#prn .pt', timeout=5000)
+    await pg.wait_for_timeout(300)
+    await pg.click(f'[data-print="{print_idx if print_idx is not None else 0}"]')
+    await pg.wait_for_selector(f'details[data-pe="{seat}"][open]')
+
+async def main():
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--directory', APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.8)
+    mock = Mock()
+    errors = []
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch()
+            ctx = await b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, device_scale_factor=2)
+            await ctx.route('**/*', mock.handle)
+            pg = await ctx.new_page()
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            pg.on('requestfailed', lambda r: mock.aborted.append(r.url) if 'api.scryfall.com' in r.url else None)
+            await pg.goto(URL)
+            await pg.evaluate('navigator.serviceWorker.ready')
+            await pg.reload()
+            sw = await pg.evaluate('!!navigator.serviceWorker.controller')
+            check('Service worker installs and controls the page', sw)
+
+            # ---- commander search: debounce ----
+            await open_seat(pg, 0)
+            await pg.click('[data-find="0:0"]')
+            mock.api_log.clear()
+            for k in range(1, 5):
+                await pg.fill('#q', 'atra'[:k]); await pg.wait_for_timeout(60)
+            await pg.wait_for_selector('#res .rs', timeout=5000)
+            searches = [u for u, _ in mock.api_log if 'cards/search' in u]
+            check('Search is debounced (4 keystrokes → 1 request)', len(searches) == 1, f'{len(searches)} request(s)')
+            check('Search filters to commander-eligible cards', 'is%3Acommander' in searches[0] or 'is:commander' in searches[0], searches[0][:120])
+            check('Requests send an Accept header', all(a for _, a in mock.api_log), mock.api_log[0][1])
+            txt = await pg.inner_text('#res')
+            check('Results show name, type and colour identity', "Atraxa, Praetors' Voice" in txt and 'Legendary Creature' in txt and await pg.locator('#res .pip').count() == 4)
+            await pg.screenshot(path=f'{OUT}/search.png')
+
+            # ---- stale request cancelled ----
+            mock.delay = {'kra': 1.2}
+            mock.aborted.clear()
+            await pg.fill('#q', 'kra'); await pg.wait_for_timeout(700)
+            mock.delay = {}
+            await pg.fill('#q', 'tymna'); await pg.wait_for_timeout(1500)
+            txt = await pg.inner_text('#res')
+            check('Stale search is cancelled and only the latest results show', any('kra' in u for u in mock.aborted) and 'Tymna' in txt and 'Kraum' not in txt, f'aborted={len(mock.aborted)}')
+
+            # ---- printings + artwork selection ----
+            await pg.fill('#q', 'atraxa'); await pg.wait_for_function("document.querySelector('#res') && document.querySelector('#res').innerText.includes('Atraxa')")
+            await pg.click('[data-res="0"]'); await pg.wait_for_selector('#prn .pt:nth-child(3)', timeout=5000)
+            n_prints = await pg.locator('#prn .pt').count()
+            check('Alternate printings load (3 artworks)', n_prints == 3, str(n_prints))
+            await pg.screenshot(path=f'{OUT}/prints.png')
+            await pg.click('[data-print="1"]'); await pg.wait_for_selector('details[data-pe="0"][open]')
+            st = await pg.evaluate('__lf.S.players[0]')
+            check('Chosen printing is stored with its ID', st['cmds'][0]['id'] == 'a2', st['cmds'][0]['id'])
+            check('Accent suggested from colour identity (W → Dawn)', st['c'] == 4, str(st['c']))
+            await pg.wait_for_timeout(600)
+            art = await pg.evaluate('''(()=>{const im=document.querySelector('.p[data-i="0"] .art img');return im?{w:im.naturalWidth,src:im.src.slice(0,5)}:null})()''')
+            check('art_crop shows on the battlefield panel', art and art['w'] == 626, json.dumps(art))
+            await pg.wait_for_timeout(400)
+            idb = await pg.evaluate('''new Promise(r=>{const q=indexedDB.open('lifeforge');q.onsuccess=()=>{const c=q.result.transaction('img').objectStore('img').count();c.onsuccess=()=>r(c.result)}})''')
+            check('Selected artwork cached locally in IndexedDB (as a blob)', art['src'] == 'blob:' and idb >= 1, f"{idb} cached, img src {art['src']}")
+            used = [u for u in mock.img_log if '/art_crop/' in u and 'a2' in u]
+            check('Panel uses the art_crop image', bool(used))
+            cr = await pg.inner_text('.p[data-i="0"] .cr')
+            check('Artist credit for the chosen printing on the panel', 'Artist Two' in cr, cr)
+            await pg.click('[data-card="0:0"]'); await pg.wait_for_selector('.cv img')
+            cv = await pg.inner_text('.cv')
+            nimg = await pg.evaluate("document.querySelector('.cv img').src")
+            check('Card view shows normal image, artist, legal line and Scryfall link', '/normal/' in nimg and 'Artist Two' in cv and 'Wizards of the Coast' in cv and await pg.locator('.cv a[href^="https://scryfall.com/"]').count() == 1)
+            await pg.screenshot(path=f'{OUT}/cardview.png')
+            await pg.click('.cv ~ * [data-view], .ph [data-view="game"]')
+
+            # framing
+            await pg.wait_for_selector('details[data-pe="0"][open]')
+            await pg.evaluate('''(()=>{const r=document.querySelector('[data-av="0:y"]');r.value=80;r.dispatchEvent(new Event('input',{bubbles:true}));const z=document.querySelector('[data-av="0:z"]');z.value=1.5;z.dispatchEvent(new Event('input',{bubbles:true}))})()''')
+            sty = await pg.evaluate('''(()=>{const im=document.querySelector('.p[data-i="0"] .art img');return [im.style.objectPosition,im.style.transform]})()''')
+            check('Art position and zoom adjust without altering the image', sty[0] == '50% 80%' and 'scale(1.5)' in sty[1], str(sty))
+            filt = await pg.evaluate('''getComputedStyle(document.querySelector('.p[data-i="0"] .art img')).filter''')
+            check('No filter applied to the artwork', filt == 'none', filt)
+
+            # ---- partners ----
+            await pg.click('#x') if await pg.locator('#x').count() else None
+            await open_seat(pg, 1)
+            await pick(pg, 1, 0, 'kraum')
+            await pg.click('[data-partner="1"]')
+            await pg.click('[data-find="1:1"]'); await pg.fill('#q', 'tym'); await pg.wait_for_function("document.querySelector('#res').innerText.includes('Tymna')")
+            q_partner = [u for u, _ in mock.api_log if 'cards/search' in u][-1]
+            check('Partner slot searches partner-eligible cards', 'keyword%3Apartner' in q_partner, q_partner[:140])
+            await pg.click('[data-res="0"]'); await pg.wait_for_selector('#prn .pt'); await pg.click('[data-print="0"]')
+            await pg.wait_for_timeout(700)
+            n_img = await pg.locator('.p[data-i="1"] .art img').count()
+            cr1 = await pg.inner_text('.p[data-i="1"] .cr')
+            check('Partner commanders show as split art with both artists credited', n_img == 2 and 'Artist Four' in cr1 and 'Artist Five' in cr1, f'{n_img} imgs, {cr1}')
+
+            # ---- background ----
+            await open_seat(pg, 2)
+            await pick(pg, 2, 0, 'wilson')
+            await pg.click('[data-partner="2"]')
+            await pg.click('[data-find="2:1"]'); await pg.fill('#q', 'giants'); await pg.wait_for_function("document.querySelector('#res').innerText.includes('Giants')")
+            q_bg = [u for u, _ in mock.api_log if 'cards/search' in u][-1]
+            check('"Choose a Background" commander searches Backgrounds', 't%3Abackground' in q_bg, q_bg[:140])
+            await pg.click('[data-res="0"]'); await pg.wait_for_selector('#prn .pt'); await pg.click('[data-print="0"]')
+            names = await pg.evaluate('__lf.S.players[2].cmds.map(c=>c.name)')
+            check('Background paired with its commander', names == ['Wilson, Refined Grizzly', 'Raised by Giants'], str(names))
+
+            # ---- double-faced ----
+            await open_seat(pg, 3)
+            await pick(pg, 3, 0, 'esika')
+            await pg.wait_for_timeout(500)
+            src_front = await pg.evaluate('__lf.S.players[3].cmds[0].faces[0].art')
+            cr3 = await pg.inner_text('.p[data-i="3"] .cr')
+            await pg.click('[data-face="3:0"]'); await pg.wait_for_timeout(600)
+            cr3b = await pg.inner_text('.p[data-i="3"] .cr')
+            f = await pg.evaluate('__lf.S.players[3].cmds[0].face')
+            check('Double-faced card: each face has its own art and artist credit', f == 1 and 'Artist Eight' in cr3 and 'Artist Nine' in cr3b and '/art_crop/' in src_front, f'{cr3} → {cr3b}')
+            await pg.click('[data-card="3:0"]'); await pg.wait_for_selector('.cv img')
+            check('Card view shows both faces', await pg.locator('.cv img').count() == 2)
+            await pg.click('.ph [data-view="game"]')
+
+            # ---- saved decks + per-deck shortcuts ----
+            await open_seat(pg, 0)
+            await pg.fill('[data-deck="0"]', 'Superfriends')
+            await pg.click('[data-savedeck="0"]')
+            d = await pg.evaluate('__lf.D')
+            check('Save deck stores commander, printing, art framing, name, colour', len(d) == 1 and d[0]['cmds'][0]['id'] == 'a2' and d[0]['view']['y'] == 80 and d[0]['player'] == 'Player 1' and d[0]['c'] == 4 and d[0]['name'] == 'Superfriends')
+            await pg.click('[data-view="act"]'); await pg.click('[data-k=src] button[data-v="0"]')
+            await pg.click('[data-type="drain"]'); await pg.fill('#scn', 'Deck drain'); await pg.click('#scsave')
+            d = await pg.evaluate('__lf.D[0].shortcuts.map(s=>s.name)')
+            g = await pg.evaluate('JSON.parse(localStorage.getItem("lifeforge-shortcuts")).map(s=>s.name)')
+            check('Shortcut saved to the seat\'s deck, not globally', d == ['Deck drain'] and 'Deck drain' not in g)
+            await pg.click('[data-k=src] button[data-v="2"]')
+            check('Other seats do not see that deck\'s shortcuts', 'Deck drain' not in await pg.inner_text('.scs'))
+            await pg.click('[data-view="game"]')
+            await pg.click(f'[data-ddup="{(await pg.evaluate("__lf.D[0].id"))}"]')
+            check('Duplicate deck', await pg.evaluate('__lf.D.length') == 2 and await pg.evaluate('__lf.D[1].name') == 'Superfriends copy')
+            copy_id = await pg.evaluate('__lf.D[1].id')
+            await pg.click(f'[data-ddel="{copy_id}"]'); await pg.click(f'[data-ddel="{copy_id}"]')
+            check('Delete deck (two-tap confirm)', await pg.evaluate('__lf.D.length') == 1)
+            await pg.locator('[data-drn]').first.fill('Superfriends v2')
+            check('Rename deck updates linked seat', await pg.evaluate('__lf.S.players[0].deck') == 'Superfriends v2')
+
+            # new 6-player game, load deck into seat 5
+            await pg.click('.seg[data-k=n] button[data-v="6"]'); await pg.click('#ng'); await pg.click('#ng')
+            await pg.wait_for_timeout(500)
+            kept = await pg.evaluate('__lf.S.players[0].cmds[0] && __lf.S.players[0].cmds[0].id')
+            check('New game keeps seat commanders and decks', kept == 'a2')
+            await open_seat(pg, 5)
+            deck_id = await pg.evaluate('__lf.D[0].id')
+            await pg.select_option('[data-deckpick="5"]', deck_id)
+            await pg.wait_for_timeout(600)
+            s5 = await pg.evaluate('__lf.S.players[5]')
+            check('Select a saved deck for a seat when starting a game', s5['cmds'][0]['id'] == 'a2' and s5['deckId'] == deck_id and await pg.locator('.p[data-i="5"] .art img').count() == 1)
+            await pg.click('#x')
+
+            # ---- layouts 2–6: readability and touch ----
+            for n in (6, 5, 4, 3, 2):
+                await pg.evaluate(f'''(()=>{{const S=__lf.S;}})()''')
+                await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+                await pg.click(f'.seg[data-k=n] button[data-v="{n}"]'); await pg.click('#ng'); await pg.click('#ng')
+                await pg.wait_for_timeout(900)
+                await pg.screenshot(path=f'{OUT}/layout-{n}.png')
+                probe = await pg.evaluate('''(()=>{const out=[];document.querySelectorAll('.p').forEach(p=>{
+                    const up=p.querySelector('.hit.up').getBoundingClientRect(),dn=p.querySelector('.hit.dn').getBoundingClientRect();
+                    const cu=document.elementFromPoint(up.x+up.width/2,up.y+up.height/2),cd=document.elementFromPoint(dn.x+dn.width/2,dn.y+dn.height/2);
+                    const b=p.querySelector('.num b').getBoundingClientRect(),pr=p.getBoundingClientRect();
+                    const inside=b.left>=pr.left-1&&b.right<=pr.right+1&&b.top>=pr.top-1&&b.bottom<=pr.bottom+1;
+                    out.push({touch:!!(cu&&cu.closest('.hit.up')&&cd&&cd.closest('.hit.dn')),inside,art:p.classList.contains('has-art'),
+                      scrim:getComputedStyle(p.querySelector('.scrim')).opacity,shadow:getComputedStyle(p.querySelector('.num b')).textShadow!=='none'})});return out})()''')
+                touch_ok = all(x['touch'] for x in probe)
+                read_ok = all(x['inside'] and x['shadow'] and (not x['art'] or x['scrim'] == '1') for x in probe)
+                check(f'{n} players: touch zones reachable over the artwork', touch_ok, json.dumps([x['touch'] for x in probe]))
+                check(f'{n} players: life totals inside panel, glow and scrim present', read_ok, f"{sum(x['art'] for x in probe)} panels with art")
+
+            # contrast: brightest pixel luminance behind the life total on an art panel (scrim effect)
+            # ---- regression: transaction engine, undo out of order, recovery ----
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+            await pg.click('.seg[data-k=n] button[data-v="4"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
+            await pg.click('.p[data-i="2"] .chip[data-m=poison]')
+            await pg.dispatch_event('.p[data-i="2"] .hit.up', 'click', {'detail': 0})
+            await pg.wait_for_timeout(1700)
+            await pg.dispatch_event('.p[data-i="2"] .hit.dn', 'click', {'detail': 0})
+            await pg.click('#orb', force=True); await pg.click('[data-view="hist"]')
+            await pg.locator('[data-u]').nth(1).click(); await pg.locator('[data-u]').nth(0).click()
+            V = await pg.evaluate('__lf.V[2].poison')
+            check('Undo out of order keeps poison consistent', V == 0, str(V))
+            await pg.locator('[data-u]').nth(1).click()
+            check('Redo restores the change', await pg.evaluate('__lf.V[2].poison') == 1)
+            await pg.click('[data-view="act"]'); await pg.click('[data-k=src] button[data-v="1"]'); await pg.click('[data-type="cmd"]')
+            check('Commander action offers both partner commanders by name', 'Kraum' in await pg.inner_text('.g2.sp') and 'Tymna' in await pg.inner_text('.g2.sp'))
+            await pg.click('[data-part="1"]'); await pg.fill('#amt', '21'); await pg.click('[data-mode="pick"]') if await pg.locator('[data-mode="pick"]').count() else None
+            await pg.click('[data-k=pick] button[data-v="0"]'); await pg.click('[data-k=pick] button[data-v="2"]'); await pg.click('[data-k=pick] button[data-v="3"]')
+            await pg.click('[data-k=pick] button[data-v="0"]')
+            await pg.click('#apply'); await pg.wait_for_timeout(300)
+            dead0 = await pg.evaluate("document.querySelector('.p[data-i=\"0\"]').classList.contains('dead')")
+            key = await pg.evaluate('Object.keys(__lf.V[0].cmd)')
+            check('21 partner commander damage is lethal and tracked per partner', dead0 and key == ['1b'], str(key))
+            before = await lives(pg)
+            await pg.reload(); await pg.wait_for_timeout(600)
+            check('Game recovers after reload', await lives(pg) == before, str(before))
+
+            # multi-touch with two fingers on different seats
+            cdp = await ctx.new_cdp_session(pg)
+            boxA = await pg.locator('.p[data-i="3"] .hit.up').bounding_box(); boxB = await pg.locator('.p[data-i="2"] .hit.up').bounding_box()
+            l0 = await lives(pg)
+            pts = [{'x': boxA['x'] + boxA['width'] / 2, 'y': boxA['y'] + boxA['height'] * 0.6, 'id': 1}, {'x': boxB['x'] + boxB['width'] / 2, 'y': boxB['y'] + boxB['height'] * 0.6, 'id': 2}]
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': pts}); await pg.wait_for_timeout(900)
+            await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            l1 = await lives(pg)
+            check('Two fingers hold-to-count on two seats at once', int(l1[3]) > int(l0[3]) + 2 and int(l1[2]) > int(l0[2]) + 2, f'{l0} → {l1}')
+
+            # ---- offline ----
+            await ctx.set_offline(True); mock.mode = 'offline'
+            await pg.reload(); await pg.wait_for_timeout(900)
+            title = await pg.title()
+            offline_art = await pg.evaluate('''[...document.querySelectorAll('.art img')].map(i=>i.naturalWidth>0)''')
+            await pg.dispatch_event('.p[data-i="3"] .hit.dn', 'click', {'detail': 0})
+            l2 = await lives(pg)
+            check('Offline: app opens from the service worker and play continues', title == 'Lifeforge' and int(l2[3]) == int(l1[3]) - 1)
+            check('Offline: cached commander art still shows', len(offline_art) > 0 and all(offline_art), str(offline_art))
+            await open_seat(pg, 2)
+            await pg.click('[data-find="2:0"]'); await pg.fill('#q', 'zzzz'); await pg.wait_for_timeout(900)
+            check('Offline: search explains it needs a connection', 'offline' in (await pg.inner_text('#pst')).lower() and 'game keeps working' in (await pg.inner_text('#pst')).lower(), await pg.inner_text('#pst'))
+            await pg.fill('#q', 'atraxa'); await pg.wait_for_timeout(900)
+            check('Offline: earlier searches still answer from cache', "Atraxa" in await pg.inner_text('#res'))
+            await ctx.set_offline(False); mock.mode = 'ok'
+            await pg.click('[data-pback]'); await pg.click('#x')
+
+            # ---- API failures ----
+            await open_seat(pg, 2); await pg.click('[data-find="2:0"]')
+            mock.mode = '500'; await pg.fill('#q', 'brand new'); await pg.wait_for_timeout(1000)
+            m500 = await pg.inner_text('#pst')
+            mock.mode = '429'; await pg.fill('#q', 'another one'); await pg.wait_for_timeout(4200)
+            m429 = await pg.inner_text('#pst')
+            n429 = len([u for u, _ in mock.api_log if 'another' in u])
+            check('API error shows a message, game unaffected', 'error' in m500.lower(), m500)
+            check('Rate limit (429): backs off, retries, then explains', 'busy' in m429.lower() and n429 == 3, f'{n429} tries · {m429}')
+            mock.mode = 'img404'; await pg.fill('#q', 'esika'); await pg.wait_for_timeout(900)
+            mock.mode = 'ok'
+            await pg.click('[data-pback]'); await pg.click('#x')
+            # art failure on a fresh seat: clear caches and force a missing image
+            await pg.evaluate('''(async()=>{const S=__lf.S;S.players[2].cmds=[{id:'zz',name:'Missing Art',type:'Legendary Creature',ci:['R'],set:'X',setName:'X',cn:'1',rel:'2020',uri:'',prints:'',kw:[],oracle:'',face:0,faces:[{name:'Missing Art',type:'',artist:'Nobody',art:'https://cards.scryfall.io/art_crop/front/z/z/missing.jpg',normal:'',small:''}]}];localStorage.setItem('lifeforge-v1',JSON.stringify(S))})()''')
+            mock.mode = 'img404'
+            await pg.reload(); await pg.wait_for_timeout(1200)
+            has = await pg.evaluate("document.querySelector('.p[data-i=\"2\"]').classList.contains('has-art')")
+            await pg.dispatch_event('.p[data-i="2"] .hit.dn', 'click', {'detail': 0})
+            check('Missing artwork falls back cleanly and play continues', not has and not errors, f'has-art={has}')
+            mock.mode = 'ok'
+
+            # upload fallback still works
+            from PIL import Image
+            Image.new('RGB', (900, 600), (40, 120, 200)).save('/tmp/upload.jpg')
+            await open_seat(pg, 2)
+            await pg.click('[data-rmc="2:0"]')
+            await pg.set_input_files('[data-art="2"]', '/tmp/upload.jpg'); await pg.wait_for_timeout(600)
+            check('Manual image upload still works as a fallback', await pg.locator('.p[data-i="2"] .art img').count() == 1)
+            await pg.click('#x')
+            await pg.screenshot(path=f'{OUT}/final.png')
+            check('No JavaScript errors during the run', not errors, '; '.join(errors[:3]))
+            await b.close()
+    finally:
+        srv.terminate()
+    passed = sum(1 for r in results if r[1])
+    print(f'\n{passed}/{len(results)} checks passed')
+    with open(os.path.join(os.path.dirname(__file__), 'results.json'), 'w') as f:
+        json.dump([{'check': n, 'pass': ok, 'detail': d} for n, ok, d in results], f, indent=1)
+
+asyncio.run(main())
