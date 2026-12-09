@@ -66,6 +66,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .dim .scrim{background:radial-gradient(62% 50% at 50% 52%,rgba(8,6,12,.86),rgba(8,6,12,.6) 80%),linear-gradient(rgba(8,6,12,.78),rgba(8,6,12,.3) 30%,rgba(8,6,12,.3) 70%,rgba(8,6,12,.8))}
 .pt .flag{color:#ffcf8a}
 .okp{color:#9dffb8!important}.badp{color:#ffb4a8!important}
+.cardwrap{margin-top:12px;border-radius:18px;overflow:hidden;background:#0c0a12;display:grid;place-items:center;min-height:120px}
+.cardwrap img{width:100%;display:block}.cardwrap img:not([src]){display:none}
 .warnbox{padding:14px;border-radius:16px;border:1px solid #ff8a7a;background:rgba(255,80,70,.1);font-size:15px}.warnbox p{margin:6px 0 0}
 .has-art .num b{text-shadow:0 0 3px rgba(0,0,0,.95),0 2px 14px rgba(0,0,0,.8),0 0 18px var(--c),0 0 48px var(--c)}
 .has-art .num small{color:#e8e3ee;text-shadow:0 1px 3px #000}
@@ -112,6 +114,9 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .pinb svg{width:20px;height:20px}
 .pinb[hidden],.pin-in{display:none}
 .pin-top{flex:none;width:44px;height:44px;border-radius:50%}
+.bdg{display:flex;gap:4px}.bdg:empty{display:none}
+.tok{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#ffcf4a;color:#2a1a00;box-shadow:0 0 14px rgba(255,207,74,.7)}.tok svg{width:18px;height:18px}
+.tile.own{border-style:dashed;background:rgba(0,0,0,.5)}
 .cmd{position:absolute;inset:52px 10px 56px;z-index:3;display:none;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));align-content:start;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:2px;touch-action:pan-y}
 .cmd h3{grid-column:1/-1;margin:0;text-align:center;font:600 14px Outfit;color:var(--mute)}
 [data-mode=cmd] .cmd{display:grid}
@@ -290,11 +295,11 @@ const T=document.getElementById('table'),SH=document.getElementById('sheet'),SV=
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const seat=(i,prev)=>prev?{...seatDefaults(i),...prev,out:false,mode:'life'}:seatDefaults(i);
-function seatDefaults(i){return {name:`Player ${i+1}`,c:i%COLORS.length,deck:'',art:'',partner:false,out:false,mode:'life',deckId:null,cmds:[],view:{x:50,y:35,z:1},split:true}}
+const seat=(i,prev)=>prev?{...seatDefaults(i),...prev,out:false,mode:'life',tax:[0,0]}:seatDefaults(i);
+function seatDefaults(i){return {tax:[0,0],name:`Player ${i+1}`,c:i%COLORS.length,deck:'',art:'',partner:false,out:false,mode:'life',deckId:null,cmds:[],view:{x:50,y:35,z:1},split:true}}
 // every seat profile (name, deck, art…) lives in a 6-slot bank; the player count only chooses how many are active
 const bankOf=(prev,old)=>Array.from({length:6},(_,i)=>clone((prev&&prev[i])||(old&&old[i])||seatDefaults(i)));
-const fresh=(n,start,prev,calm,oldBank)=>{const bank=bankOf(prev,oldBank);return {v:3,n,start,calm:!!calm,log:[],bank,players:Array.from({length:n},(_,i)=>seat(i,bank[i]))}};
+const fresh=(n,start,prev,calm,oldBank)=>{const bank=bankOf(prev,oldBank);return {v:3,n,start,calm:!!calm,log:[],started:Date.now(),monarch:null,initiative:null,bank,players:Array.from({length:n},(_,i)=>seat(i,bank[i]))}};
 
 /* ---- state: the log is the truth; totals are always replayed from it ---- */
 let S=null,SC=null,D=[],V=[];
@@ -319,6 +324,11 @@ if(!S||S.v!==3||!Array.isArray(S.players)||S.players.length!==S.n||!ROT[S.n])S=f
 if(!Array.isArray(S.log))S.log=[];
 S.players.forEach(p=>{if(!Array.isArray(p.cmds))p.cmds=[];if(!p.view)p.view={x:50,y:35,z:1}});
 if(!Array.isArray(S.bank)||S.bank.length!==6)S.bank=bankOf(S.players);
+if(!S.started)S.started=(S.log[0]&&S.log[0].at)||Date.now();
+S.players.forEach(p=>{if(!Array.isArray(p.tax))p.tax=[0,0]});
+const GKEY='lifeforge-games';let G=[];try{G=JSON.parse(localStorage.getItem(GKEY))||[]}catch(e){G=[]}
+if(!Array.isArray(G))G=[];
+const saveG=()=>{try{localStorage.setItem(GKEY,JSON.stringify(G.slice(0,100)))}catch(e){}};
 try{SC=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 if(!Array.isArray(SC))SC=[
   {name:'Blood Artist',type:'drain',amt:1,mode:'pick',ll:false},
@@ -426,7 +436,7 @@ function build(){
   T.dataset.n=S.n;wasLand=land();T.classList.toggle('land',wasLand);
   T.innerHTML=S.players.map((p,i)=>`<section class="p" data-i="${i}" data-r="${rotOf(i)}"><div class="in">
     <div class="art"></div><div class="scrim"></div><div class="motes"></div>${SIG}${CRACK}
-    <div class="nb"><button class="pinb pin-top" hidden></button><button class="name" aria-label="Edit seat ${i+1}"><span class="nm"></span><span class="dk"></span></button></div>
+    <div class="nb"><button class="pinb pin-top" hidden></button><button class="name" aria-label="Edit seat ${i+1}"><span class="nm"></span><span class="dk"></span></button><span class="bdg"></span></div>
     <div class="num"><span class="delta"></span><b></b><small></small><span class="cr"></span></div>
     <button class="hit up" aria-label="Seat ${i+1} plus one">+</button>
     <button class="hit dn" aria-label="Seat ${i+1} minus one">−</button>
@@ -442,6 +452,8 @@ const land=()=>S.n>=5&&innerWidth>innerHeight*1.15;
 const rotOf=i=>land()?(i<(S.n===6?3:2)?180:0):ROT[S.n][i];
 let wasLand=null;
 addEventListener('resize',()=>{if(land()!==wasLand)build()});
+const CROWN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4-3-7-3 7-4.5-4z" fill="currentColor"/></svg>';
+const TORCH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 3 4 5.5 2.5 8H9.5C8 7.5 9 5 12 2zM9 11h6l-1.5 3h-3zM10.5 15h3L13 22h-2z" fill="currentColor"/></svg>';
 const keysFrom=j=>S.players[j].partner?[String(j),j+'b']:[String(j)];
 
 function paintArt(el,p){
@@ -486,10 +498,14 @@ function paint(i){
   el.querySelector('.fall span').textContent=p.out?'Eliminated · restore from Game':'Tap + to bring them back';
   el.querySelectorAll('.chip[data-m]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===p.mode));
   el.classList.toggle('pinned',!!p.pin);
+  const bd=[];if(S.monarch===i)bd.push(`<span class="tok" title="Monarch" aria-label="Monarch">${CROWN}</span>`);if(S.initiative===i)bd.push(`<span class="tok" title="Initiative" aria-label="Has the initiative">${TORCH}</span>`);
+  el.querySelector('.bdg').innerHTML=bd.join('');
   el.querySelectorAll('.pinb').forEach(x=>{x.hidden=!p.pin;if(p.pin){x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>';x.setAttribute('aria-label','Pinned: '+p.pin.name);x.title=p.pin.name}});
   el.querySelector('[data-m=poison]').textContent=pois?`Poison ${pois}`:'Poison';
   if(p.mode==='cmd'){
-    el.querySelector('.cmd').innerHTML=`<h3>Life ${v.life} · tap who hit you</h3>`+S.players.map((o,j)=>j===i?'':keysFrom(j).map(k=>{const n=Math.max(0,v.cmd[k]||0);
+    const own=(p.cmds.length?p.cmds:[null]).slice(0,p.partner?2:1).map((c,s)=>{const casts=(p.tax||[0,0])[s]||0,cn=c?shortName(c):(s?'Partner':'Commander');
+      return `<div class="tile own" style="--o:${col(i)}"><button class="tadd" data-tax="${s}" aria-label="${esc(cn)} cast: tax is ${2*casts}. Add a cast."><span class="tn">${esc(cn)}</span><span class="tw">Tax · ${casts} cast${casts===1?'':'s'}</span><b>+${2*casts}</b></button><button class="tsub" data-taxm="${s}" aria-label="Remove a cast of ${esc(cn)}">−</button></div>`}).join('');
+    el.querySelector('.cmd').innerHTML=`<h3>Your commander tax</h3>${own}<h3>Life ${v.life} · tap who hit you</h3>`+S.players.map((o,j)=>j===i?'':keysFrom(j).map(k=>{const n=Math.max(0,v.cmd[k]||0);
       const x=srcInfo(k);return `<div class="tile${n>=15?' hot':''}" style="--o:${col(j)}"><button class="tadd" data-k="${k}" aria-label="${esc(srcName(k))}, ${n} damage. Add one."><span class="tn">${esc(x.has?x.cmd:x.who)}</span><span class="tw"><i>${j+1}</i>${esc(x.has?x.who:(x.b?'partner':'commander'))}</span><b>${n}</b></button><button class="tsub" data-k="${k}" aria-label="Undo one from ${esc(srcName(k))}">−</button></div>`}).join('')).join('');
   }
 }
@@ -520,9 +536,12 @@ function effects(d,sign){
     if(x.l||x.p||Object.keys(x.c).length)flash(+k,sign*x.l<0||sign*x.p>0||cUp);
     paint(+k);
   }
+  const alive=S.players.map((_,i)=>i).filter(i=>!dead(i));
+  if(S.n>1&&alive.length===1&&!S.endAsked){S.endAsked=true;const w=alive[0];setTimeout(()=>{if(!dead(w))toast(`<span>${esc(nm(w))} is the last one standing</span><button data-endnow>Recap</button>`,8000)},1800)}
+  if(alive.length>1)S.endAsked=false;
   save();
 }
-function record(d,title,kind,mk){
+function record(d,title,kind,mk,src){
   const now=Date.now();
   let tgt=null;
   if(mk)for(let k=S.log.length-1;k>=0&&now-S.log[k].at<1600;k--){if(S.log[k].mk===mk&&!S.log[k].undone){tgt=S.log[k];break}}
@@ -530,7 +549,7 @@ function record(d,title,kind,mk){
     for(const k in d){const t=tgt.d[k]||(tgt.d[k]=blank());t.l+=d[k].l;t.p+=d[k].p;for(const j in d[k].c)t.c[j]=(t.c[j]||0)+d[k].c[j]}
     tgt.at=now;
   }else{
-    tgt={id:uid(),at:now,title,kind,d:clone(d),mk:mk||null,undone:false};
+    tgt={id:uid(),at:now,title,kind,src:src==null?null:src,d:clone(d),mk:mk||null,undone:false};
     S.log.push(tgt);
     if(S.log.length>600)S.log.shift();
   }
@@ -584,10 +603,11 @@ function scList(){
 }
 
 /* ---- sheet views ---- */
-const tabs=()=>view==='quick'?'':`<div class="tabs" role="tablist">${[['act','Action'],['hist','History'],['game','Game']].map(([k,l])=>`<button role="tab" data-view="${k}" aria-selected="${view===k||(k==='game'&&['recap','pick','card'].includes(view))}">${l}</button>`).join('')}</div>`;
+const tabs=()=>view==='quick'?'':`<div class="tabs" role="tablist">${[['act','Action'],['hist','History'],['game','Game']].map(([k,l])=>`<button role="tab" data-view="${k}" aria-selected="${view===k||(k==='game'&&['recap','pick','card','end'].includes(view))}">${l}</button>`).join('')}</div>`;
 function render(){
   if(B.src>=S.n)B.src=0;
-  SV.innerHTML=tabs()+(view==='act'?actV():view==='hist'?histV():view==='recap'?recapV():view==='pick'?pickV():view==='card'?cardV():view==='quick'?quickV():gameV());
+  SV.innerHTML=tabs()+(view==='act'?actV():view==='hist'?histV():view==='recap'?recapV():view==='pick'?pickV():view==='card'?cardV():view==='quick'?quickV():view==='end'?endV():gameV());
+  if(view==='end')refreshCard();
   SV.querySelectorAll('img').forEach(im=>im.addEventListener('error',()=>im.classList.add('broken'),{once:true}));
 }
 function pvHTML(){
@@ -691,20 +711,123 @@ function decksV(){
     <button class="btn sm" data-ddup="${esc(d.id)}">Duplicate</button><button class="btn sm warn" data-ddel="${esc(d.id)}">Delete</button></div>`).join('');
 }
 function gameV(){
-  return `<div class="g2"><button class="btn prime" id="go">Who goes first</button><button class="btn" id="rc">Game recap</button></div>
+  const tok=(k,label)=>`<p class="lbl">${label}</p><div class="pl" data-tok="${k}"><button data-v="-1" style="--c:#9a93a6" aria-pressed="${S[k]==null}">Nobody</button>${S.players.map((_,i)=>`<button data-v="${i}" style="--c:${col(i)}" aria-pressed="${S[k]===i}">${esc(nm(i))}</button>`).join('')}</div>`;
+  return `<div class="g2"><button class="btn prime" id="endg">End game &amp; recap</button><button class="btn" id="go">Who goes first</button></div>
+  <div class="g3" style="margin-top:6px"><button data-roll="coin">Flip a coin</button><button data-roll="6">Roll d6</button><button data-roll="20">Roll d20</button></div>
   <h2 class="h">Table</h2>
+  ${tok('monarch','Monarch')}${tok('initiative','Initiative')}
+  <div class="acts"><button class="btn" id="rc">Life chart so far</button></div>
   <p class="lbl">Players</p><div class="seg" data-k="n">${[2,3,4,5,6].map(v=>`<button data-v="${v}" aria-pressed="${cfg.n===v}">${v}</button>`).join('')}</div>
   <p class="lbl">Starting life</p><div class="seg" data-k="start">${[20,30,40].map(v=>`<button data-v="${v}" aria-pressed="${cfg.start===v}">${v}</button>`).join('')}</div>
   <div class="acts"><button class="btn warn" id="ng">New game</button></div>
   <p class="note">Player count and starting life apply when you start a new game. Seats keep their names, decks and art.</p>
   <h2 class="h">Players</h2><p class="note">Tap a seat to set its name, commander, art and deck.</p>${S.players.map(seatV).join('')}
   <h2 class="h">Saved decks</h2>${decksV()}
+  <h2 class="h">Past games</h2>${pastV()}
   <button class="tog" id="calm" aria-pressed="${!!S.calm}"><span></span>Low-power mode: stop background animation</button>
   <div class="acts"><button class="btn" id="x">Back to the table</button></div>
   <p class="legal">Lifeforge is free: no ads, no accounts, no paid content. Your games, decks and cached art stay on this device.<br><br>
   Card data and images are provided by <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Lifeforge is not produced by or endorsed by Scryfall.
   Card names, images and artwork are ™ and © Wizards of the Coast; each artwork is credited to its artist on the seat that shows it.<br><br>
   Lifeforge is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p>`;
+}
+function pastV(){
+  if(!G.length)return '<p class="note">Finished games appear here. Use End game &amp; recap when a game ends.</p>';
+  const wins={};G.forEach(g=>{const w=g.players[g.winner];if(w)wins[w.name]=(wins[w.name]||0)+1});
+  const board=Object.entries(wins).sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<span class="dc">${esc(n)} · ${c} win${c===1?'':'s'}</span>`).join('');
+  return `<div class="dl" style="margin-bottom:8px">${board}</div><div class="tl" style="margin-top:0">${G.slice(0,8).map(g=>{const w=g.players[g.winner]||{name:'?'};
+    return `<div class="tx"><div class="th"><b>${esc(w.name)}${w.cmd?' · '+esc(w.cmd):''} won</b><time>${new Date(g.at).toLocaleDateString([], {month:'short',day:'numeric'})}</time></div><span class="note" style="margin:0">${g.n} players · ${fmtDur(g.dur)}${g.big?' · biggest hit '+g.big.tot:''}</span></div>`}).join('')}</div>
+  <div class="acts"><button class="btn sm warn" id="clrg" style="justify-self:start">Clear game history</button></div>`;
+}
+const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
+function awards(w,st){
+  const out=[],n=S.n;
+  if(st.big)out.push(['Biggest hit',`${st.big.title} (${st.big.tot} life lost in total)`]);
+  const taken=Array(n).fill(0);
+  for(const t of S.log){if(t.undone||t.src==null||t.src>=n)continue;for(const k in t.d){if(+k!==t.src&&t.d[k].l<0)taken[t.src]-=t.d[k].l}}
+  const tk=taken.indexOf(Math.max(...taken));if(taken[tk]>0&&!(st.big&&taken[tk]===st.big.tot))out.push(['Most life taken',`${nm(tk)} · ${taken[tk]}`]);
+  const cd={};for(let i=0;i<n;i++)for(const k in V[i].cmd){if(V[i].cmd[k]>0)cd[k]=(cd[k]||0)+V[i].cmd[k]}
+  const ck=Object.keys(cd).sort((a,b)=>cd[b]-cd[a])[0];if(ck)out.push(['Top commander',`${srcName(ck)} · ${cd[ck]} damage`]);
+  const lo=Math.min(...st.ser[w]);if(lo<=lowAt()&&lo>0)out.push(['Against all odds',`${nm(w)} won after falling to ${lo}`]);
+  const g=st.gain.indexOf(Math.max(...st.gain));if(st.gain[g]>=5)out.push(['The vampire',`${nm(g)} gained ${st.gain[g]} life`]);
+  return out;
+}
+/* ---- end of game: winner, shareable card, history ---- */
+let endWin=null,cardURL=null,cardBlob=null,cardKey='';
+function defaultWinner(){const alive=S.players.map((_,i)=>i).filter(i=>!dead(i));const pool=alive.length?alive:S.players.map((_,i)=>i);return pool.reduce((a,b)=>V[b].life>V[a].life?b:a,pool[0])}
+function endV(){
+  if(endWin==null||endWin>=S.n)endWin=defaultWinner();
+  return `<div class="ph"><button class="btn sm" data-view="game">Back</button><b>Game over</b></div>
+  <p class="lbl">Who won?</p><div class="pl" data-k="win">${S.players.map((_,i)=>`<button data-v="${i}" style="--c:${col(i)}" aria-pressed="${endWin===i}">${esc(nm(i))}</button>`).join('')}</div>
+  <div class="cardwrap"><img id="cardimg" alt="Recap card for this game"${cardURL&&cardKey===keyFor()?` src="${cardURL}"`:''}><p class="note" id="cardst" role="status">${cardURL&&cardKey===keyFor()?'':'Drawing the recap…'}</p></div>
+  <div class="g2" style="margin-top:10px"><button class="btn prime" id="share">Share image</button><button class="btn" id="dl">Save image</button></div>
+  <p class="note">If sharing doesn't open on your phone, long-press the image to save it.</p>
+  <div class="acts"><button class="btn warn" id="finish">Save to history &amp; start a new game</button></div>`;
+}
+const keyFor=()=>endWin+'|'+S.log.length+'|'+S.log.filter(t=>t.undone).length+'|'+S.players.map(p=>p.name).join();
+async function refreshCard(){
+  const k=keyFor();if(cardKey===k&&cardURL)return;
+  try{const b=await drawCard(endWin);if(keyFor()!==k)return;if(cardURL)URL.revokeObjectURL(cardURL);cardBlob=b;cardURL=URL.createObjectURL(b);cardKey=k;
+    const im=SV.querySelector('#cardimg'),st=SV.querySelector('#cardst');if(im)im.src=cardURL;if(st)st.textContent='';}
+  catch(e){const st=SV.querySelector('#cardst');if(st)st.textContent='The recap image could not be drawn on this device.'}
+}
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`};
+const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
+async function cardArt(p){
+  const list=artList(p);if(!list.length)return null;
+  const out=[];
+  for(const x of list){let u=x.src;if(x.remote){u=await artSrc(x.src).catch(()=>'');if(!u.startsWith('blob:'))return null}out.push({img:await loadImg(u),artist:x.artist||''})}
+  return out;
+}
+function cover(g,img,x,y,w,h,fx,fy){const s=Math.max(w/img.width,h/img.height),sw=w/s,sh=h/s;const sx=(img.width-sw)*(fx/100),sy=(img.height-sh)*(fy/100);g.drawImage(img,sx,sy,sw,sh,x,y,w,h)}
+function fitText(g,t,max){if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'}
+async function drawCard(w){
+  try{await document.fonts.ready}catch(e){}
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const st=stats(),aw=awards(w,st),p=S.players[w],c=col(w),cx=W/2;
+  g.fillStyle='#07060b';g.fillRect(0,0,W,H);
+  let gr=g.createRadialGradient(cx,430,30,cx,430,820);gr.addColorStop(0,hexA(c,.5));gr.addColorStop(1,'rgba(7,6,11,0)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const ax=60,ay=110,aw2=W-120,ah=470;
+  let art=null;try{art=await cardArt(p)}catch(e){art=null}
+  g.save();g.beginPath();g.roundRect?g.roundRect(ax,ay,aw2,ah,36):g.rect(ax,ay,aw2,ah);g.clip();
+  if(art){const v=p.view||{x:50,y:35};if(art.length>1){cover(g,art[0].img,ax,ay,aw2/2,ah,v.x,v.y);cover(g,art[1].img,ax+aw2/2,ay,aw2/2,ah,v.x,v.y)}else cover(g,art[0].img,ax,ay,aw2,ah,v.x,v.y)}
+  else{g.fillStyle=hexA(c,.18);g.fillRect(ax,ay,aw2,ah);g.strokeStyle=hexA(c,.6);g.lineWidth=3;for(const r of [190,150,90]){g.beginPath();g.arc(cx,ay+ah/2,r,0,7);g.stroke()}}
+  gr=g.createLinearGradient(0,ay+ah*.55,0,ay+ah);gr.addColorStop(0,'rgba(7,6,11,0)');gr.addColorStop(1,'rgba(7,6,11,.85)');g.fillStyle=gr;g.fillRect(ax,ay,aw2,ah);
+  g.restore();
+  g.strokeStyle=c;g.lineWidth=4;g.beginPath();g.roundRect?g.roundRect(ax,ay,aw2,ah,36):g.rect(ax,ay,aw2,ah);g.stroke();
+  g.textAlign='center';g.textBaseline='alphabetic';
+  if(art){const arts=[...new Set(art.map(a=>a.artist).filter(Boolean))];if(arts.length){g.font='500 24px Outfit, sans-serif';g.fillStyle='rgba(246,241,231,.9)';g.fillText(fitText(g,`Illus. ${arts.join(' & ')} · © Wizards of the Coast`,aw2-60),cx,ay+ah-24)}}
+  g.font='600 28px Outfit, sans-serif';g.fillStyle='rgba(246,241,231,.75)';g.fillText(`LIFEFORGE · ${new Date().toLocaleDateString([], {month:'long',day:'numeric',year:'numeric'}).toUpperCase()}`,cx,72);
+  g.font='900 60px Cinzel, Georgia, serif';g.fillStyle=c;g.shadowColor=c;g.shadowBlur=30;g.fillText('VICTORY',cx,ay+ah+86);g.shadowBlur=0;
+  g.font='900 88px Cinzel, Georgia, serif';g.fillStyle='#ffffff';g.fillText(fitText(g,nm(w),W-120),cx,ay+ah+182);
+  const cmdTxt=(p.cmds||[]).filter(Boolean).map(x=>x.name).join(' + ')||p.deck||'';
+  if(cmdTxt){g.font='500 32px Outfit, sans-serif';g.fillStyle='rgba(246,241,231,.75)';g.fillText(fitText(g,cmdTxt,W-140),cx,ay+ah+232)}
+  const sy=ay+ah+270,boxes=[['Duration',fmtDur(Date.now()-S.started)],['Players',String(S.n)],['Final life',String(V[w].life)]],bw=(W-120-40)/3;
+  boxes.forEach(([l,v],k)=>{const x=60+k*(bw+20);g.fillStyle='rgba(255,255,255,.06)';g.beginPath();g.roundRect?g.roundRect(x,sy,bw,104,20):g.rect(x,sy,bw,104);g.fill();
+    g.fillStyle='#fff';g.font='900 40px Cinzel, Georgia, serif';g.fillText(v,x+bw/2,sy+52);g.fillStyle='rgba(246,241,231,.65)';g.font='500 24px Outfit, sans-serif';g.fillText(l,x+bw/2,sy+86)});
+  const cy0=sy+134,ch=150,cxl=90,cw=W-180;
+  // one shared timeline: every player's life after each recorded change
+  const cur=S.players.map(()=>S.start),ser=S.players.map(()=>[S.start]);
+  for(const t of S.log){if(t.undone)continue;for(const k in t.d)if(cur[k]!==undefined)cur[k]+=t.d[k].l;cur.forEach((v,i)=>ser[i].push(v))}
+  if(ser[0].length<2)ser.forEach(h=>h.push(h[0]));
+  const all=ser.flat(),mx=Math.max(S.start,...all),mn=Math.min(0,...all),rg=mx-mn||1;
+  g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=2;g.beginPath();g.moveTo(cxl,cy0+ch);g.lineTo(cxl+cw,cy0+ch);g.stroke();
+  const order=S.players.map((_,i)=>i).filter(i=>i!==w).concat(w);
+  order.forEach((i,o)=>{const h=ser[i],m=Math.max(h.length-1,1),off=(o-(order.length-1)/2)*3;g.strokeStyle=col(i);g.lineWidth=i===w?7:3.5;g.globalAlpha=i===w?1:.8;g.beginPath();
+    h.forEach((v,k)=>{const x=cxl+k/m*cw,y=cy0+ch-(v-mn)/rg*ch+(i===w?0:off);k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.globalAlpha=1});
+  g.font='500 22px Outfit, sans-serif';g.textAlign='left';let lx=90;const ly=cy0+ch+36;
+  S.players.forEach((_,i)=>{const label=fitText(g,nm(i),180);const lw=g.measureText(label).width;if(lx+lw+40>W-90)return;g.fillStyle=col(i);g.beginPath();g.arc(lx+8,ly-7,8,0,7);g.fill();g.fillStyle='rgba(246,241,231,.85)';g.fillText(label,lx+24,ly);lx+=lw+56});
+  let ay2=cy0+ch+86;g.textAlign='left';
+  aw.slice(0,3).forEach(([l,v])=>{g.font='700 26px Outfit, sans-serif';g.fillStyle=c;g.fillText(l,90,ay2);const lw=g.measureText(l+'  ').width;g.font='500 26px Outfit, sans-serif';g.fillStyle='rgba(246,241,231,.9)';g.fillText(fitText(g,v,W-180-lw),90+lw,ay2);ay2+=40});
+  g.textAlign='center';g.font='500 20px Outfit, sans-serif';g.fillStyle='rgba(246,241,231,.5)';
+  g.fillText('Lifeforge · free life counter for Commander · unofficial Fan Content, not approved/endorsed by Wizards',cx,H-28);
+  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'));
+}
+function saveGame(w){
+  const st=stats();
+  G.unshift({id:uid(),at:Date.now(),dur:Date.now()-S.started,n:S.n,start:S.start,winner:w,big:st.big,awards:awards(w,st),
+    players:S.players.map((p,i)=>({name:nm(i),cmd:(p.cmds||[]).filter(Boolean).map(shortName).join(' + '),life:V[i].life,c:col(i),dead:dead(i)}))});
+  saveG();
 }
 function stats(){
   const n=S.n,ser=Array.from({length:n},()=>[S.start]),cur=Array(n).fill(S.start),lost=Array(n).fill(0),gain=Array(n).fill(0),dmg=Array(n).fill(0);
@@ -866,10 +989,10 @@ function openSheet(v,focusSeat){
 function closeSheet(){SH.hidden=true;if(sAC)sAC.abort();if(pAC)pAC.abort();clearTimeout(sTimer)}
 
 let toastT=null;
-function toast(html){TO.innerHTML=html;TO.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>TO.hidden=true,5000)}
+function toast(html,ms){TO.innerHTML=html;TO.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>TO.hidden=true,ms||5000)}
 const toastTx=tx=>toast(`<span>${esc(tx.title)}</span><button data-u="${esc(tx.id)}">Undo</button>`);
 const toastMsg=m=>toast(`<span>${esc(m)}</span>`);
-TO.addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(b){toggleTx(b.dataset.u);TO.hidden=true}});
+TO.addEventListener('click',e=>{if(e.target.closest('[data-endnow]')){TO.hidden=true;endWin=null;openSheet('end');return}const b=e.target.closest('[data-u]');if(b){toggleTx(b.dataset.u);TO.hidden=true}});
 
 function loadArt(i,file){
   const r=new FileReader();
@@ -926,7 +1049,7 @@ SH.addEventListener('click',e=>{
   if(b=q('[data-mode]')){B.mode=b.dataset.mode;render();return}
   if(b=q('[data-k=pick] button')){const i=+b.dataset.v,cur=targets();B.mode='pick';B.pick=cur.includes(i)?cur.filter(x=>x!==i):cur.concat(i);render();return}
   if(q('#ll')){B.ll=!B.ll;render();return}
-  if(q('#apply')){const d=plan();if(!Object.keys(d).length)return;const tx=record(d,titleFor(),B.type);buzz();closeSheet();toastTx(tx);return}
+  if(q('#apply')){const d=plan();if(!Object.keys(d).length)return;const tx=record(d,titleFor(),B.type,null,B.src);buzz();closeSheet();toastTx(tx);return}
   if(b=q('[data-pin]')){const s=scList().find(x=>x.ref===b.dataset.pin),p=S.players[B.src];if(s){const on=pinnedRef(s);p.pin=on?null:pinOf(s);save();paint(B.src);render();toastMsg(on?`Unpinned from ${nm(B.src)}'s panel.`:`Pinned ${s.name} to ${nm(B.src)}'s panel. Tap its star to use it.`)}return}
   if(q('[data-unpin]')){S.players[B.src].pin=null;save();paint(B.src);closeSheet();return}
   if(b=q('[data-sc]')){const s=scList().find(x=>x.ref===b.dataset.sc);if(s)Object.assign(B,{type:TN[s.type]?s.type:'dmg',amt:Math.max(0,+s.amt||0),mode:s.mode,ll:!!s.ll,from:s.name,pick:s.mode==='pick'?[]:B.pick});render();return}
@@ -967,6 +1090,17 @@ SH.addEventListener('click',e=>{
   // game
   if(q('#calm')){S.calm=!S.calm;document.body.classList.toggle('calm',S.calm);save();render();return}
   if(t.id==='rc'){view='recap';render();return}
+  if(t.id==='endg'){endWin=null;view='end';render();return}
+  if(b=q('[data-k=win] button')){endWin=+b.dataset.v;render();return}
+  if(t.id==='share'||t.id==='dl'){if(!cardBlob)return;const f=new File([cardBlob],'lifeforge-recap.png',{type:'image/png'});
+    if(t.id==='share'&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Lifeforge game recap'}).catch(()=>{});return}
+    const a=document.createElement('a');a.href=cardURL;a.download='lifeforge-recap.png';document.body.appendChild(a);a.click();a.remove();return}
+  if(t.id==='finish'){saveGame(endWin);for(const k in pend){clearTimeout(pend[k].t);delete pend[k]}const w=nm(endWin);
+    S=fresh(S.n,S.start,S.players,S.calm,S.bank);V=derive();save();build();closeSheet();toastMsg(`Saved: ${w} won. New game ready.`);return}
+  if(t.id==='clrg'){if(!t.classList.contains('arm')){t.classList.add('arm');t.textContent='Tap again to clear';return}G=[];saveG();render();return}
+  if(b=q('[data-tok] button')){const k=b.parentNode.dataset.tok,v=+b.dataset.v;S[k]=v<0?null:v;save();paintAll();render();return}
+  if(b=q('[data-roll]')){const r=b.dataset.roll,a=new Uint32Array(1);crypto.getRandomValues(a);
+    const out=r==='coin'?(a[0]%2?'Heads':'Tails'):`d${r}: ${1+a[0]%(+r)}`;buzz();toastMsg(r==='coin'?`Coin: ${out}`:out);return}
   if(t.id==='go'){pickFirst();return}
   if(b=q('.seg button')){cfg[b.parentNode.dataset.k]=+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
   if(t.id==='ng'){
@@ -1003,13 +1137,15 @@ T.addEventListener('click',e=>{
   const hit=t.closest('.hit');
   if(hit){if(e.detail===0)change(i,hit.classList.contains('up')?1:-1);return}
   if(t.closest('.pinb')){openQuick(i);return}
+  const tx_=t.closest('[data-tax]');if(tx_){p.tax[+tx_.dataset.tax]=(p.tax[+tx_.dataset.tax]||0)+1;buzz();paint(i);save();return}
+  const tm_=t.closest('[data-taxm]');if(tm_){const s=+tm_.dataset.taxm;p.tax[s]=Math.max(0,(p.tax[s]||0)-1);paint(i);save();return}
   const chip=t.closest('.chip');
   if(chip){p.mode=chip.dataset.m;paint(i);save();return}
   if(t.closest('.name')){openSheet('game',i);return}
   const ta=t.closest('.tadd');
-  if(ta){const k=ta.dataset.k;record({[i]:{l:-1,p:0,c:{[k]:1}}},`${srcName(k)} → ${nm(i)} commander damage`,'cmd',`cm-${i}-${k}`);buzz();return}
+  if(ta){const k=ta.dataset.k;record({[i]:{l:-1,p:0,c:{[k]:1}}},`${srcName(k)} → ${nm(i)} commander damage`,'cmd',`cm-${i}-${k}`,parseInt(k,10));buzz();return}
   const ts=t.closest('.tsub');
-  if(ts){const k=ts.dataset.k;if((V[i].cmd[k]||0)>0)record({[i]:{l:1,p:0,c:{[k]:-1}}},`${srcName(k)} → ${nm(i)} commander damage`,'cmd',`cm-${i}-${k}`)}
+  if(ts){const k=ts.dataset.k;if((V[i].cmd[k]||0)>0)record({[i]:{l:1,p:0,c:{[k]:-1}}},`${srcName(k)} → ${nm(i)} commander damage`,'cmd',`cm-${i}-${k}`,parseInt(k,10))}
 });
 
 function pickFirst(){

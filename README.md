@@ -1,4 +1,4 @@
-# Lifeforge V3.3
+# Lifeforge V3.4
 
 A free life counter for Commander, built as an installable Progressive Web App (PWA). No ads, accounts, subscriptions or paid content. Everything a player saves stays on their own device.
 
@@ -12,6 +12,16 @@ V3 builds on V2 and keeps its look, transaction engine, undo/redo, multi-touch h
 - **Saved decks.** Each deck stores its commanders, printing IDs, art framing, player name, deck name, color and partner, plus its own action shortcuts. Decks can be created, renamed, duplicated, deleted and loaded into any seat.
 - **Uploading your own image** still works as a fallback.
 - **Works as a PWA:** manifest, service worker, icons, and offline play.
+
+## V3.4: end of game, tax, table tokens, dice
+
+- **End game & recap** (top of the Game tab). When only one player is left standing, Lifeforge offers it automatically.
+  - Pick the winner and Lifeforge draws a 1080×1350 recap card. It shows the winner's commander art with artist credit and © WotC, the date, duration, player count, final life, a life chart of every player on one timeline, and awards worked out only from recorded actions: biggest hit, most life taken, top commander, against all odds and the vampire.
+  - **Share image** uses the phone's share sheet where supported, **Save image** downloads a PNG, and long-pressing the image also saves it.
+  - **Save to history & start a new game** records the game in **Past games**, which shows a win count for each player.
+- **Commander tax:** in Cmdr mode, your own commander tiles count casts and show the tax (+2, +4, …), separately for partners. It resets each game.
+- **Monarch and Initiative:** assign them in Game → Table, and a crown or torch badge shows on that seat. Both reset each game.
+- **Flip a coin, roll a d6 or roll a d20** from the Game tab.
 
 ## V3.3: pinned favorites
 
@@ -56,7 +66,7 @@ Any static host works. There's no backend and no API proxy, because Scryfall's A
 
 The site has to be served over HTTPS for the service worker and install prompt to work. All three hosts above provide HTTPS automatically.
 
-**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.3.0`) so installed copies pick up the new version.
+**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.4.0`) so installed copies pick up the new version.
 
 ## How the Scryfall integration follows the rules
 
@@ -100,7 +110,7 @@ Searches debounce for 400 ms. A new search cancels the previous one with `AbortC
 cd tests && python3 run_tests.py
 ```
 
-The last run passed 87 of 87 checks, including the V3.3 pinned favorites (2-tap apply, 1-tap undo, the ★ not covering + or − on compact seats), the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
+The last run passed 97 of 97 checks, including V3.4 (tax counting, Monarch and Initiative badges, dice, last-one-standing prompt, 1080×1350 recap card, image download, winner change, saving to history and win counts), the V3.3 pinned favorites (2-tap apply, 1-tap undo, the ★ not covering + or − on compact seats), the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
 
 **Not yet tested against the live Scryfall API.** The build environment had no route to scryfall.com, so every test used the stand-in. Before release, deploy to a test URL and try this on a real phone:
 

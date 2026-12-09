@@ -307,7 +307,7 @@
  {
   "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
   "pass": true,
-  "detail": "{'name': 'Retain Me', 'deckId': 'mxfkfy2z97h3t', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfkfy2z97h3t', 'cmd': 'a2', 'art': True}"
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxfl43wnex072', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfl43wnex072', 'cmd': 'a2', 'art': True}"
  },
  {
   "check": "Seat bank survives a reload",
@@ -428,6 +428,56 @@
   "check": "Manual image upload still works as a fallback",
   "pass": true,
   "detail": ""
+ },
+ {
+  "check": "Commander tax counts casts per commander (+2 each)",
+  "pass": true,
+  "detail": "[2, 0] \u00b7 Kraum\nTax \u00b7 2 casts\n+4\n\u2212"
+ },
+ {
+  "check": "Monarch and Initiative badges show on the right seats",
+  "pass": true,
+  "detail": "['', 'Monarch', '', 'Initiative']"
+ },
+ {
+  "check": "Dice and coin",
+  "pass": true,
+  "detail": "d20: 16 / Coin: Heads"
+ },
+ {
+  "check": "Last one standing is detected and offers the recap",
+  "pass": true,
+  "detail": "Player 1 is the last one standing"
+ },
+ {
+  "check": "Recap card renders as a 1080\u00d71350 image with the winner preselected",
+  "pass": true,
+  "detail": "{\"w\": 1080, \"h\": 1350, \"src\": \"blob:\", \"win\": \"Player 1\"}"
+ },
+ {
+  "check": "Save image downloads lifeforge-recap.png",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Changing the winner redraws the card",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Finishing saves the game with winner and recorded awards, then starts fresh",
+  "pass": true,
+  "detail": "['Biggest hit'] \u00b7 ['40', '40', '40', '40']"
+ },
+ {
+  "check": "New game clears tax, Monarch and Initiative",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Past games shows a win count",
+  "pass": true,
+  "detail": "Player 1 \u00b7 1 win"
  },
  {
   "check": "No JavaScript errors during the run",

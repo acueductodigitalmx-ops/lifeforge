@@ -231,7 +231,7 @@ async def main():
               return (e&&e.closest('.pin-in')===b?'ok':'blocked')+'/'+(a&&a.closest('.hit.up')&&c&&c.closest('.hit.dn')?'hits-ok':'hits-blocked')})()""")
             check('390×844: pinned star fits the compact side seat without covering + or −', pin_side == 'ok/hits-ok', pin_side)
             await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .chip[data-m=cmd]').click()")
-            probe_js = '''(()=>{const c=document.querySelector('.p[data-i="2"] .cmd');const tiles=[...c.querySelectorAll('.tadd')];
+            probe_js = '''(()=>{const c=document.querySelector('.p[data-i="2"] .cmd');const tiles=[...c.querySelectorAll('.tadd[data-k]')];
               const labels=tiles.map(t=>t.querySelector('.tn').textContent+'|'+t.querySelector('.tw').textContent);
               const hit=(el,sel)=>{el.scrollIntoView({block:'nearest',inline:'nearest'});const r=el.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!(e&&e.closest(sel)===el)};
               const ok=tiles.map(t=>hit(t,'.tadd')),sub=[...c.querySelectorAll('.tsub')].map(t=>hit(t,'.tsub'));c.scrollTop=0;
@@ -433,6 +433,54 @@ async def main():
             await pg.set_input_files('[data-art="2"]', '/tmp/upload.jpg'); await pg.wait_for_timeout(600)
             check('Manual image upload still works as a fallback', await pg.locator('.p[data-i="2"] .art img').count() == 1)
             await pg.click('#x')
+            # ---- V3.4: commander tax, monarch/initiative, dice ----
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
+            await pg.evaluate("document.querySelector('.p[data-i=\"1\"] .chip[data-m=cmd]').click()")
+            for sel in ('[data-tax="0"]', '[data-tax="0"]', '[data-tax="1"]', '[data-taxm="1"]'):
+                await pg.evaluate('s=>document.querySelector(s).click()', '.p[data-i="1"] ' + sel)
+            tax = await pg.evaluate('__lf.S.players[1].tax')
+            ttxt = await pg.inner_text('.p[data-i="1"] .tile.own')
+            check('Commander tax counts casts per commander (+2 each)', tax[:2] == [2, 0] and '+4' in ttxt, f'{tax} · {ttxt[:30]}')
+            await pg.evaluate("document.querySelector('.p[data-i=\"1\"] .chip[data-m=life]').click()")
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+            await pg.click('[data-tok="monarch"] button[data-v="1"]'); await pg.click('[data-tok="initiative"] button[data-v="3"]')
+            mon = await pg.evaluate("[...document.querySelectorAll('.p')].map(p=>[...p.querySelectorAll('.tok')].map(t=>t.title).join('+'))")
+            check('Monarch and Initiative badges show on the right seats', mon[1] == 'Monarch' and mon[3] == 'Initiative' and mon[0] == '' and mon[2] == '', str(mon))
+            await pg.click('[data-roll="20"]'); d20 = await pg.inner_text('#toast span')
+            await pg.click('[data-roll="coin"]'); coin = await pg.inner_text('#toast span')
+            import re as _re
+            mm = _re.match(r'd20: (\d+)$', d20)
+            check('Dice and coin', bool(mm) and 1 <= int(mm.group(1)) <= 20 and coin in ('Coin: Heads', 'Coin: Tails'), f'{d20} / {coin}')
+
+            # ---- V3.4: last one standing → recap card → history ----
+            await pg.click('[data-view="act"]'); await pg.click('[data-k=src] button[data-v="0"]')
+            await pg.click('[data-type="lose"]'); await pg.fill('#amt', '99'); await pg.click('[data-mode="opps"]'); await pg.click('#apply')
+            await pg.wait_for_selector('#toast [data-endnow]', timeout=6000)
+            prompt = await pg.inner_text('#toast span')
+            check('Last one standing is detected and offers the recap', 'last one standing' in prompt, prompt)
+            await pg.click('#toast [data-endnow]')
+            await pg.wait_for_function("document.querySelector('#cardimg') && document.querySelector('#cardimg').naturalWidth===1080", timeout=8000)
+            card = await pg.evaluate("(()=>{const i=document.querySelector('#cardimg');return {w:i.naturalWidth,h:i.naturalHeight,src:i.src.slice(0,5),win:document.querySelector('[data-k=win] [aria-pressed=true]').textContent}})()")
+            check('Recap card renders as a 1080×1350 image with the winner preselected', card['w'] == 1080 and card['h'] == 1350 and card['src'] == 'blob:' and card['win'] == await pg.evaluate('__lf.S.players[0].name'), json.dumps(card))
+            await pg.screenshot(path=f'{OUT}/recap-card-view.png')
+            data = await pg.evaluate("(()=>{const i=document.querySelector('#cardimg');const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;c.getContext('2d').drawImage(i,0,0);return c.toDataURL('image/png')})()")
+            import base64
+            open(f'{OUT}/recap-card.png', 'wb').write(base64.b64decode(data.split(',')[1]))
+            async with pg.expect_download() as dl:
+                await pg.click('#dl')
+            check('Save image downloads lifeforge-recap.png', (await dl.value).suggested_filename == 'lifeforge-recap.png')
+            await pg.click('[data-k=win] button[data-v="1"]'); await pg.wait_for_timeout(800)
+            check('Changing the winner redraws the card', await pg.evaluate("document.querySelector('[data-k=win] [aria-pressed=true]').dataset.v") == '1' and await pg.evaluate("document.querySelector('#cardimg').naturalWidth") == 1080)
+            await pg.click('[data-k=win] button[data-v="0"]'); await pg.wait_for_timeout(600)
+            await pg.click('#finish'); await pg.wait_for_timeout(500)
+            g0 = await pg.evaluate("JSON.parse(localStorage.getItem('lifeforge-games'))[0]")
+            fresh_l = await lives(pg)
+            check('Finishing saves the game with winner and recorded awards, then starts fresh', g0['winner'] == 0 and any(a[0] == 'Biggest hit' for a in g0['awards']) and all(x == fresh_l[0] for x in fresh_l), f"{[a[0] for a in g0['awards']]} · {fresh_l}")
+            check('New game clears tax, Monarch and Initiative', await pg.evaluate('__lf.S.monarch==null&&__lf.S.initiative==null&&__lf.S.players[1].tax[0]===0'))
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+            past = await pg.inner_text('.dl')
+            check('Past games shows a win count', '1 win' in past, past)
+            await pg.keyboard.press('Escape')
             await pg.screenshot(path=f'{OUT}/final.png')
             check('No JavaScript errors during the run', not errors, '; '.join(errors[:3]))
             await b.close()
