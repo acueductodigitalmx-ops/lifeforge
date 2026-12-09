@@ -1,4 +1,4 @@
-# Lifeforge V3.1
+# Lifeforge V3.2
 
 A free life counter for Commander, built as an installable Progressive Web App (PWA). No ads, accounts, subscriptions or paid content. Everything a player saves stays on their own device.
 
@@ -12,6 +12,15 @@ V3 builds on V2 and keeps its look, transaction engine, undo/redo, multi-touch h
 - **Saved decks.** Each deck stores its commanders, printing IDs, art framing, player name, deck name, color and partner, plus its own action shortcuts. Decks can be created, renamed, duplicated, deleted and loaded into any seat.
 - **Uploading your own image** still works as a fallback.
 - **Works as a PWA:** manifest, service worker, icons, and offline play.
+
+## V3.2: second QA round
+
+- **Every seat keeps its setup when you change the player count.** All six seat profiles (name, deck, commanders, art, framing) are kept in a seat bank. The player count only decides how many seats are active, so going from 6 to 2 and back restores seats 3–6 exactly. The bank also survives a reload.
+- **Second commanders are checked against the pairing rules:** Partner, "Partner with [name]", Partner variants, Friends forever, Choose a Background, and Doctor's companion with a Time Lord Doctor.
+  - The picker says why a pair is legal, or why it isn't.
+  - "Partner with" searches only the named partner.
+  - An illegal pair needs an explicit "Use anyway (casual pair)", and the seat is then labelled as a casual pair.
+- **Seats can choose their own image or commander art.** Uploading an image switches the panel to it. Seats with both get a "Panel shows: Commander art / My own image" switch, and the choice is saved with the deck.
 
 ## V3.1: fixes from hands-on QA
 
@@ -41,7 +50,7 @@ Any static host works. There's no backend and no API proxy, because Scryfall's A
 
 The site has to be served over HTTPS for the service worker and install prompt to work. All three hosts above provide HTTPS automatically.
 
-**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.1.0`) so installed copies pick up the new version.
+**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.2.0`) so installed copies pick up the new version.
 
 ## How the Scryfall integration follows the rules
 
@@ -85,7 +94,7 @@ Searches debounce for 400 ms. A new search cancels the previous one with `AbortC
 cd tests && python3 run_tests.py
 ```
 
-The last run passed 72 of 72 checks, including regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
+The last run passed 82 of 82 checks, including the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
 
 **Not yet tested against the live Scryfall API.** The build environment had no route to scryfall.com, so every test used the stand-in. Before release, deploy to a test URL and try this on a real phone:
 

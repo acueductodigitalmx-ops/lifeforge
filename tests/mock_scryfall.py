@@ -35,8 +35,12 @@ WILSON = card('w1', 'owilson', 'Wilson, Refined Grizzly', 'Legendary Creature �
 GIANTS = card('g1', 'ogiants', 'Raised by Giants', 'Legendary Enchantment — Background', 'G', [], 'Commander creatures you own have base power and toughness 10/10.', artist='Artist Seven')
 ESIKA = card('e1', 'oesika', 'Esika, God of the Tree // The Prismatic Bridge', 'Legendary Creature — God // Legendary Enchantment', 'WUBRG', [], '',
              faces=[('Esika, God of the Tree', 'Legendary Creature — God', 'Vigilance', 'Artist Eight'), ('The Prismatic Bridge', 'Legendary Enchantment', 'At the beginning of your upkeep...', 'Artist Nine')])
-COMMANDERS = ATRAXA[:1] + [KRAUM, TYMNA, WILSON, ESIKA]
-PRINTS = {'oatraxa': ATRAXA, 'okraum': [KRAUM], 'otymna': [TYMNA], 'owilson': [WILSON], 'ogiants': [GIANTS], 'oesika': [ESIKA]}
+KRENKO = card('kr1', 'okrenko', 'Krenko, Mob Boss', 'Legendary Creature — Goblin Warrior', 'R', [], '{T}: Create X 1/1 red Goblin creature tokens.', artist='Artist Ten')
+THRASIOS = card('th1', 'othrasios', 'Thrasios, Triton Hero', 'Legendary Creature — Merfolk Wizard', 'GU', ['Partner'], 'Partner', artist='Artist Eleven')
+PIR = card('p1', 'opir', 'Pir, Imaginative Rascal', 'Legendary Creature — Human', 'G', ['Partner with'], 'Partner with Toothy, Imaginary Friend (When this creature enters, target player may put Toothy into their hand from their library, then shuffle.)', artist='Artist Twelve')
+TOOTHY = card('to1', 'otoothy', 'Toothy, Imaginary Friend', 'Legendary Creature — Illusion', 'U', ['Partner with'], 'Partner with Pir, Imaginative Rascal (When this creature enters, ...)', artist='Artist Thirteen')
+COMMANDERS = ATRAXA[:1] + [KRAUM, TYMNA, WILSON, ESIKA, KRENKO, THRASIOS, PIR, TOOTHY]
+PRINTS = {'okrenko': [KRENKO], 'othrasios': [THRASIOS], 'opir': [PIR], 'otoothy': [TOOTHY], 'oatraxa': ATRAXA, 'okraum': [KRAUM], 'otymna': [TYMNA], 'owilson': [WILSON], 'ogiants': [GIANTS], 'oesika': [ESIKA]}
 
 def lst(data):
     return {'object': 'list', 'total_cards': len(data), 'has_more': False, 'data': data}
@@ -51,13 +55,17 @@ class Mock:
 
     def search(self, q):
         ql = q.lower()
+        if '!"' in ql:
+            exact = ql.split('!"')[1].split('"')[0]
+            hits = [c for c in COMMANDERS if c['name'].lower() == exact]
+            return lst(hits) if hits else None
         if 'oracleid:' in ql:
             return lst(PRINTS.get(ql.split('oracleid:')[1].split()[0], []))
         name = ql
-        for f in ('is:commander', 't:background', 'keyword:partner', '(is:commander or t:background)', 'keyword:"friends forever"'):
+        for f in ('(is:commander or t:background)', 'is:commander', 't:background', 'keyword:partner', 'keyword:"friends forever"'):
             name = name.replace(f, ' ')
         name = name.strip()
-        pool = [GIANTS] if 't:background' in ql else [c for c in COMMANDERS if 'Partner' in c['keywords']] if 'keyword:partner' in ql else COMMANDERS + ([GIANTS] if 'or t:background' in ql else [])
+        pool = COMMANDERS + [GIANTS] if 'or t:background' in ql else [GIANTS] if 't:background' in ql else [c for c in COMMANDERS if 'Partner' in c['keywords']] if 'keyword:partner' in ql else COMMANDERS + ([GIANTS] if 'or t:background' in ql else [])
         hits = [c for c in pool if all(w in c['name'].lower() for w in name.split())]
         return lst(hits) if hits else None
 

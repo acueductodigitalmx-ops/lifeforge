@@ -3,7 +3,7 @@
    - Card art from *.scryfall.io: cache-first (Scryfall's file hosts have no rate limit; art for a printing never changes).
    - Google Fonts: stale-while-revalidate.
    - api.scryfall.com is never intercepted; the page caches API results itself (24 h) in IndexedDB. */
-const SHELL_CACHE = 'lifeforge-shell-v3.1.0';
+const SHELL_CACHE = 'lifeforge-shell-v3.2.0';
 const ART_CACHE = 'lifeforge-art-v1';
 const FONT_CACHE = 'lifeforge-fonts-v1';
 const ART_LIMIT = 150; // keep the art cache small: oldest entries are dropped past this

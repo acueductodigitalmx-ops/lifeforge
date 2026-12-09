@@ -65,6 +65,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .has-art .scrim{opacity:1}
 .dim .scrim{background:radial-gradient(62% 50% at 50% 52%,rgba(8,6,12,.86),rgba(8,6,12,.6) 80%),linear-gradient(rgba(8,6,12,.78),rgba(8,6,12,.3) 30%,rgba(8,6,12,.3) 70%,rgba(8,6,12,.8))}
 .pt .flag{color:#ffcf8a}
+.okp{color:#9dffb8!important}.badp{color:#ffb4a8!important}
+.warnbox{padding:14px;border-radius:16px;border:1px solid #ff8a7a;background:rgba(255,80,70,.1);font-size:15px}.warnbox p{margin:6px 0 0}
 .has-art .num b{text-shadow:0 0 3px rgba(0,0,0,.95),0 2px 14px rgba(0,0,0,.8),0 0 18px var(--c),0 0 48px var(--c)}
 .has-art .num small{color:#e8e3ee;text-shadow:0 1px 3px #000}
 .sig{position:absolute;left:50%;top:50%;width:min(92cqw,92cqh);aspect-ratio:1;translate:-50% -50%;color:var(--c);opacity:.26;animation:spin 80s linear infinite;pointer-events:none}
@@ -280,7 +282,9 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const seat=(i,prev)=>prev?{...seatDefaults(i),...prev,out:false,mode:'life'}:seatDefaults(i);
 function seatDefaults(i){return {name:`Player ${i+1}`,c:i%COLORS.length,deck:'',art:'',partner:false,out:false,mode:'life',deckId:null,cmds:[],view:{x:50,y:35,z:1},split:true}}
-const fresh=(n,start,prev,calm)=>({v:3,n,start,calm:!!calm,log:[],players:Array.from({length:n},(_,i)=>seat(i,prev&&prev[i]))});
+// every seat profile (name, deck, art…) lives in a 6-slot bank; the player count only chooses how many are active
+const bankOf=(prev,old)=>Array.from({length:6},(_,i)=>clone((prev&&prev[i])||(old&&old[i])||seatDefaults(i)));
+const fresh=(n,start,prev,calm,oldBank)=>{const bank=bankOf(prev,oldBank);return {v:3,n,start,calm:!!calm,log:[],bank,players:Array.from({length:n},(_,i)=>seat(i,bank[i]))}};
 
 /* ---- state: the log is the truth; totals are always replayed from it ---- */
 let S=null,SC=null,D=[],V=[];
@@ -304,6 +308,7 @@ if(S&&S.v===2&&Array.isArray(S.players)){S.v=3;S.players=S.players.map((p,i)=>({
 if(!S||S.v!==3||!Array.isArray(S.players)||S.players.length!==S.n||!ROT[S.n])S=fresh(4,40);
 if(!Array.isArray(S.log))S.log=[];
 S.players.forEach(p=>{if(!Array.isArray(p.cmds))p.cmds=[];if(!p.view)p.view={x:50,y:35,z:1}});
+if(!Array.isArray(S.bank)||S.bank.length!==6)S.bank=bankOf(S.players);
 try{SC=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
 if(!Array.isArray(SC))SC=[
   {name:'Blood Artist',type:'drain',amt:1,mode:'pick',ll:false},
@@ -315,7 +320,7 @@ if(!Array.isArray(D))D=[];
 V=derive();
 let cfg={n:S.n,start:S.start},view='act',openSeat=null;
 const B={src:0,type:'dmg',amt:3,mode:'opps',pick:[],ll:false,part:false,from:'',nm:''};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(SKEY,JSON.stringify(SC));localStorage.setItem(DKEY,JSON.stringify(D));return true}catch(e){return false}}
+function save(){S.players.forEach((p,i)=>{S.bank[i]={...p,out:false,mode:'life'}});try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(SKEY,JSON.stringify(SC));localStorage.setItem(DKEY,JSON.stringify(D));return true}catch(e){return false}}
 const nm=i=>(S.players[i]&&String(S.players[i].name).trim())||`Player ${i+1}`;
 const col=i=>COLORS[S.players[i].c%COLORS.length][1];
 const who=i=>`<span class="dot" style="--c:${col(i)}"></span>${esc(nm(i))}`;
@@ -396,6 +401,7 @@ async function artSrc(url){
 }
 const prefetch=c=>{(c&&c.faces||[]).forEach(f=>{if(f.art)artSrc(f.art).catch(()=>{})})};
 function artList(p){
+  if(p.artUse==='own'&&p.art)return [{src:p.art,remote:false}];
   const a=(p.cmds||[]).filter(Boolean).map(c=>{const f=face(c);return f&&f.art?{src:f.art,remote:true,artist:f.artist}:null}).filter(Boolean);
   if(a.length)return p.split&&a.length>1?a.slice(0,2):a.slice(0,1);
   return p.art?[{src:p.art,remote:false}]:[];
@@ -615,7 +621,8 @@ function cmdRow(i,s){
   const p=S.players[i],c=p.cmds[s],label=s?'Partner or background':'Commander';
   if(!c)return `<div class="cm" style="grid-template-columns:1fr auto"><span class="cml">${label}</span><button class="btn sm" data-find="${i}:${s}">${s?'Find partner or background':'Find commander'}</button></div>`;
   const f=face(c);
-  return `<div class="cm"><img class="th" src="${esc(f.art||f.small)}" alt="" loading="lazy"><span class="ci"><b>${esc(f.name)}</b><small>${esc(c.setName)} ${esc(c.rel)} · Illus. ${esc(f.artist||'unknown')}</small><span>${pips(c.ci)}</span></span>
+  const pc=s&&p.cmds[0]?pairCheck(p.cmds[0],c):null;
+  return `<div class="cm"><img class="th" src="${esc(f.art||f.small)}" alt="" loading="lazy"><span class="ci"><b>${esc(f.name)}</b>${pc?`<small class="${pc.ok?'okp':'badp'}">${pc.ok?'Legal pair: ':'Casual pair: '}${esc(pc.why)}</small>`:''}<small>${esc(c.setName)} ${esc(c.rel)} · Illus. ${esc(f.artist||'unknown')}</small><span>${pips(c.ci)}</span></span>
     <div class="row3"><button class="btn sm" data-card="${i}:${s}">View card</button><button class="btn sm" data-reprint="${i}:${s}">Other art</button>${c.faces.length>1?`<button class="btn sm" data-face="${i}:${s}">Show ${c.face?'front':'back'} face</button>`:''}<button class="btn sm" data-find="${i}:${s}">Change</button><button class="btn sm warn" data-rmc="${i}:${s}">Remove</button></div></div>`;
 }
 function seatV(p,i){
@@ -634,6 +641,7 @@ function seatV(p,i){
     ${arts.length?`<div class="rng"><label for="ax${i}">Left–right</label><input id="ax${i}" type="range" min="0" max="100" value="${v.x}" data-av="${i}:x"></div>
       <div class="rng"><label for="ay${i}">Up–down</label><input id="ay${i}" type="range" min="0" max="100" value="${v.y}" data-av="${i}:y"></div>
       <div class="rng"><label for="az${i}">Zoom</label><input id="az${i}" type="range" min="1" max="2.5" step="0.05" value="${v.z}" data-av="${i}:z"></div>`:''}
+    ${p.art&&(p.cmds||[]).some(c=>c&&face(c)&&face(c).art)?`<p class="lbl" style="margin:4px 0 0">Panel shows</p><div class="g2"><button data-artuse="${i}:cmd" aria-pressed="${p.artUse!=='own'}">Commander art</button><button data-artuse="${i}:own" aria-pressed="${p.artUse==='own'}">My own image</button></div>`:''}
     <div class="pe2">
       ${arts.length?`<button class="btn sm" data-avreset="${i}">Reset framing</button>`:''}
       ${arts.length?`<button class="btn sm" data-dim="${i}" aria-pressed="${!!p.dim}">Darker backdrop</button>`:''}
@@ -694,19 +702,48 @@ function recapV(){
 /* ---- commander picker ---- */
 const pk={seat:0,slot:0,mode:'search',q:'',results:[],status:'',card:null,prints:[]};
 let sTimer=null,sAC=null,pAC=null;
+/* Commander pairing (comprehensive rules 702.124 Partner and its variants, Choose a Background, Doctor's companion).
+   Returns what kind of second commander a card allows. */
+function pairRule(c){
+  const kw=(c.kw||[]).map(k=>k.toLowerCase()),o=c.oracle||'',t=c.type||'';
+  const w=o.match(/Partner with ([^\n(]+?)\s*(?:\(|\n|$)/i);
+  if(w)return {k:'with',name:w[1].trim()};
+  const v=kw.find(k=>/^partner\s*[—-]/.test(k));if(v)return {k:'variant',kw:v};
+  if(kw.includes('partner'))return {k:'partner'};
+  if(kw.includes('friends forever'))return {k:'friends'};
+  if(/choose a background/i.test(o))return {k:'chooser'};
+  if(/\bBackground\b/.test(t))return {k:'background'};
+  if(kw.includes("doctor's companion"))return {k:'companion'};
+  if(/Time Lord Doctor/.test(t))return {k:'doctor'};
+  return {k:'none'};
+}
+function pairCheck(a,b){
+  const A=pairRule(a),B=pairRule(b),an=shortName(a),bn=shortName(b);
+  const same=(n,c)=>String(c.name).toLowerCase().startsWith(n.toLowerCase());
+  switch(A.k){
+    case 'with':return same(A.name,b)?{ok:true,why:`${an} has "Partner with ${A.name}".`}:{ok:false,why:`${an} can only be paired with ${A.name}.`};
+    case 'partner':return B.k==='partner'?{ok:true,why:'Both have Partner.'}:{ok:false,why:`${an} has Partner, but ${bn} doesn't.`};
+    case 'variant':return B.k==='variant'&&B.kw===A.kw?{ok:true,why:`Both have ${A.kw}.`}:{ok:false,why:`${an} only pairs with another "${A.kw}" card.`};
+    case 'friends':return B.k==='friends'?{ok:true,why:'Both have Friends forever.'}:{ok:false,why:`${an} only pairs with another Friends forever card.`};
+    case 'chooser':return B.k==='background'?{ok:true,why:`${bn} is a Background, and ${an} can choose a Background.`}:{ok:false,why:`${an} can only add a Background.`};
+    case 'background':return B.k==='chooser'?{ok:true,why:`${an} is a Background for ${bn}.`}:{ok:false,why:`A Background needs a commander with "Choose a Background".`};
+    case 'companion':return B.k==='doctor'?{ok:true,why:`${an} is a Doctor's companion for ${bn}.`}:{ok:false,why:`${an} only pairs with a Time Lord Doctor.`};
+    case 'doctor':return B.k==='companion'?{ok:true,why:`${bn} is a Doctor's companion.`}:{ok:false,why:`${an} only pairs with a Doctor's companion.`};
+    default:return {ok:false,why:`${an} has no ability that allows a second commander.`};
+  }
+}
 function slotFilter(){
   if(!pk.slot)return 'is:commander';
   const first=S.players[pk.seat].cmds[0];if(!first)return '(is:commander or t:background)';
-  const o=first.oracle.toLowerCase(),kw=first.kw.map(k=>k.toLowerCase());
-  if(o.includes('choose a background'))return 't:background';
-  if(kw.includes('friends forever'))return 'keyword:"friends forever"';
-  if(kw.some(k=>k.startsWith('partner')))return 'is:commander keyword:partner';
-  if(first.type.includes('Time Lord Doctor'))return 'keyword:"doctor\'s companion"';
-  return '(is:commander or t:background)';
+  const r=pairRule(first);
+  return r.k==='chooser'?'t:background':r.k==='friends'?'keyword:"friends forever"':r.k==='partner'||r.k==='variant'?'is:commander keyword:partner'
+    :r.k==='with'?`!"${r.name.replace(/"/g,'')}"`:r.k==='doctor'?'keyword:"doctor\'s companion"':r.k==='companion'?'t:"time lord doctor"':'(is:commander or t:background)';
 }
-const slotHint=()=>{const f=slotFilter();return f==='is:commander'?'Showing cards that can be your commander.':f==='t:background'?'Showing Backgrounds for your commander.':'Showing cards that can pair with your first commander.'};
+const slotHint=()=>{if(!pk.slot)return 'Showing cards that can be your commander.';const first=S.players[pk.seat].cmds[0];if(!first)return 'Pick the first commander before its partner.';
+  const r=pairRule(first),n=shortName(first);return r.k==='none'?`${n} has no partner ability, so no second commander is legal. Results are shown for casual pairs.`:r.k==='with'?`${n} pairs only with ${r.name}.`:r.k==='chooser'?`Showing Backgrounds ${n} can choose.`:`Showing cards that can legally pair with ${n}.`};
 function resultsHTML(){
-  return pk.results.map((c,k)=>{const f=face(c);return `<button class="rs" data-res="${k}"><img src="${esc(f.small||f.art)}" alt="" loading="lazy"><span class="rt"><b>${esc(c.name)}</b><small>${esc(c.type)}</small>${pips(c.ci)}</span></button>`}).join('');
+  const first=pk.slot?S.players[pk.seat].cmds[0]:null;
+  return pk.results.map((c,k)=>{const f=face(c),pc=first?pairCheck(first,c):null;return `<button class="rs" data-res="${k}"><img src="${esc(f.small||f.art)}" alt="" loading="lazy"><span class="rt"><b>${esc(c.name)}</b><small>${esc(c.type)}</small>${pips(c.ci)}${pc?`<small class="${pc.ok?'okp':'badp'}">${pc.ok?'Legal pair: ':'Not a legal pair: '}${esc(pc.why)}</small>`:''}</span></button>`}).join('');
 }
 function printsHTML(){
   const cur=S.players[pk.seat].cmds[pk.slot];
@@ -717,6 +754,8 @@ function pickV(){
   if(pk.mode==='search')return head+`<input id="q" class="tx1" type="search" placeholder="Search by name, e.g. Atraxa" value="${esc(pk.q)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search commanders">
     <p class="note" id="pst" role="status">${esc(pk.status||slotHint())}</p><div class="res" id="res">${resultsHTML()}</div>
     <p class="legal">Card data and images from Scryfall. Card images and art © Wizards of the Coast.</p>`;
+  if(pk.mode==='warn')return head+`<div class="warnbox" role="alert"><b>Not a legal commander pair</b><p>${esc(pk.why)}</p><p class="note">You can still use it for a casual game; the seat will be marked as a casual pair.</p></div>
+    <div class="acts"><button class="btn" data-pairback>Pick a different card</button><button class="btn warn" data-pairok>Use anyway (casual pair)</button></div>`;
   return head+`<p class="note">${esc(pk.card.name)}: choose a printing and its artwork.</p>
     <div class="acts" style="margin-top:8px"><button class="btn" data-print="-1">Use the printing from search</button></div>
     <p class="note" id="pst" role="status">${esc(pk.status)}</p><div class="prints" id="prn">${printsHTML()}</div>
@@ -763,9 +802,11 @@ async function showPrints(card){
   }catch(e){if(e.name==='AbortError')return;pk.status=msgFor(e)}
   if(view==='pick'&&pk.mode==='prints')render();
 }
-function choose(c){
+function choose(c,override){
   const p=S.players[pk.seat],first=!pk.slot;
-  c=clone(c);c.face=0;
+  if(pk.slot&&p.cmds[0]){const pc=pairCheck(p.cmds[0],c);
+    if(!pc.ok&&!override){pk.pending=c;pk.mode='warn';pk.why=pc.why;render();return}}
+  c=clone(c);c.face=0;if(override)c.casual=true;
   p.cmds[pk.slot]=c;
   if(pk.slot)p.partner=true;
   let note='';
@@ -805,8 +846,8 @@ function loadArt(i,file){
   r.onload=()=>{const im=new Image();
     im.onload=()=>{const m=720,sc=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');
       cv.width=Math.round(im.width*sc);cv.height=Math.round(im.height*sc);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-      const prev=S.players[i].art;S.players[i].art=cv.toDataURL('image/jpeg',.82);
-      if(!save()){S.players[i].art=prev;save();toastMsg('No room to keep that image on this device. Try a smaller one.')}
+      const prev=S.players[i].art,pu=S.players[i].artUse;S.players[i].art=cv.toDataURL('image/jpeg',.82);S.players[i].artUse='own';
+      if(!save()){S.players[i].art=prev;S.players[i].artUse=pu;save();toastMsg('No room to keep that image on this device. Try a smaller one.')}
       paint(i);render()};
     im.onerror=()=>toastMsg('That file could not be read as an image.');
     im.src=r.result};
@@ -814,13 +855,13 @@ function loadArt(i,file){
 }
 function deckFromSeat(i,id,old){
   const p=S.players[i];
-  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,dim:!!p.dim,view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
+  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,dim:!!p.dim,artUse:p.artUse||'cmd',view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
 }
 function loadDeck(i,id){
   const p=S.players[i];
   if(!id){p.deckId=null;return}
   const d=D.find(x=>x.id===id);if(!d)return;
-  Object.assign(p,{deckId:d.id,deck:d.name,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,dim:!!d.dim,view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
+  Object.assign(p,{deckId:d.id,deck:d.name,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,dim:!!d.dim,artUse:d.artUse||'cmd',view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
   // the player's name is never replaced by a deck; the deck's accent applies only if this seat has no manual accent and no other seat already uses it
   if(!p.cManual&&d.c!=null&&!S.players.some((o,j)=>o!==p&&o.c===d.c))p.c=d.c;
   p.cmds.forEach(prefetch);
@@ -868,7 +909,8 @@ SH.addEventListener('click',e=>{
   if(b=q('[data-col]')){const [i,k]=two(b.dataset.col);S.players[i].c=k;S.players[i].cManual=true;save();paintAll();render();return}
   if(b=q('[data-usename]')){const i=+b.dataset.usename,dk=seatDeck(i);if(dk&&dk.player){S.players[i].name=dk.player;save();paintAll();render()}return}
   if(b=q('[data-dim]')){const p=S.players[+b.dataset.dim];p.dim=!p.dim;save();paint(+b.dataset.dim);render();return}
-  if(b=q('[data-noart]')){S.players[+b.dataset.noart].art='';save();paint(+b.dataset.noart);render();return}
+  if(b=q('[data-artuse]')){const [i,w]=b.dataset.artuse.split(':');S.players[+i].artUse=w==='own'?'own':'cmd';save();paint(+i);render();return}
+  if(b=q('[data-noart]')){S.players[+b.dataset.noart].artUse='cmd';S.players[+b.dataset.noart].art='';save();paint(+b.dataset.noart);render();return}
   if(b=q('[data-partner]')){const p=S.players[+b.dataset.partner];p.partner=!p.partner;if(!p.partner)p.cmds.length=Math.min(p.cmds.length,1);save();paintAll();render();return}
   if(b=q('[data-out]')){const i=+b.dataset.out;S.players[i].out=!S.players[i].out;save();paint(i);render();return}
   if(b=q('[data-find]')){const [i,s]=two(b.dataset.find);openPicker(i,s,false);return}
@@ -888,6 +930,8 @@ SH.addEventListener('click',e=>{
   if(q('[data-pback]')){if(pk.mode==='prints'&&pk.results.length){pk.mode='search';pk.status='';render()}else{view='game';render();const pe=SV.querySelector(`[data-pe="${pk.seat}"]`);pe&&pe.scrollIntoView({block:'start'})}return}
   if(b=q('[data-res]')){const c=pk.results[+b.dataset.res];if(c)showPrints(c);return}
   if(b=q('[data-print]')){const k=+b.dataset.print,c=k<0?pk.card:pk.prints[k];if(c)choose(c);return}
+  if(q('[data-pairok]')){if(pk.pending)choose(pk.pending,true);return}
+  if(q('[data-pairback]')){pk.mode='search';pk.status='';render();const qq=SV.querySelector('#q');qq&&qq.focus();return}
   // game
   if(q('#calm')){S.calm=!S.calm;document.body.classList.toggle('calm',S.calm);save();render();return}
   if(t.id==='rc'){view='recap';render();return}
@@ -896,7 +940,7 @@ SH.addEventListener('click',e=>{
   if(t.id==='ng'){
     if(!t.classList.contains('arm')){t.classList.add('arm');t.textContent='Tap again to reset';return}
     for(const k in pend){clearTimeout(pend[k].t);delete pend[k]}
-    S=fresh(cfg.n,cfg.start,S.players,S.calm);V=derive();save();build();closeSheet();TO.hidden=true;
+    S=fresh(cfg.n,cfg.start,S.players,S.calm,S.bank);V=derive();save();build();closeSheet();TO.hidden=true;
   }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!SH.hidden)closeSheet()});

@@ -36,6 +36,8 @@ async def pick(pg, seat, slot, query, result_idx=0, print_idx=None, mock=None):
     await pg.wait_for_selector(f'details[data-pe="{seat}"][open]')
 
 async def main():
+    from PIL import Image as _I
+    _I.new('RGB', (900, 600), (40, 120, 200)).save('/tmp/upload.jpg')
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--directory', APP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     mock = Mock()
@@ -260,6 +262,68 @@ async def main():
                 check(f'Landscape {n} players: two facing rows, every touch zone reachable', '90' not in rots and '-90' not in rots and all(probe), f'{rots} {probe}')
             await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(500)
             check('Rotating back to portrait restores side seats', '90' in await pg.eval_on_selector_all('.p', 'e=>e.map(x=>x.dataset.r)'))
+
+            # ---- V3.2: hidden seats keep their setup across player-count changes ----
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+            await pg.click('.seg[data-k=n] button[data-v="6"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
+            await open_seat(pg, 3)
+            await pg.fill('[data-name="3"]', 'Retain Me')
+            await pg.select_option('[data-deckpick="3"]', await pg.evaluate('__lf.D[0].id')); await pg.wait_for_timeout(300)
+            await pg.set_input_files('[data-art="3"]', '/tmp/upload.jpg'); await pg.wait_for_timeout(600)
+            before3 = await pg.evaluate('(({name,deckId,cmds,art})=>({name,deckId,cmd:cmds[0]&&cmds[0].id,art:!!art}))(__lf.S.players[3])')
+            await pg.click('.seg[data-k=n] button[data-v="2"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
+            await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+            await pg.click('.seg[data-k=n] button[data-v="6"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
+            after3 = await pg.evaluate('(({name,deckId,cmds,art})=>({name,deckId,cmd:cmds[0]&&cmds[0].id,art:!!art}))(__lf.S.players[3])')
+            check('Shrinking to 2 players and back keeps seat 4\'s name, deck and art', after3 == before3 and after3['name'] == 'Retain Me', f'{before3} → {after3}')
+            await pg.reload(); await pg.wait_for_timeout(500)
+            check('Seat bank survives a reload', await pg.evaluate('__lf.S.bank.length') == 6 and await pg.evaluate('__lf.S.players[3].name') == 'Retain Me')
+
+            # ---- V3.2: commander pairing rules ----
+            await open_seat(pg, 4)
+            await pick(pg, 4, 0, 'krenko')
+            if not await pg.evaluate('__lf.S.players[4].partner'): await pg.click('[data-partner="4"]')
+            await pg.click('[data-find="4:1"]')
+            hint = await pg.inner_text('#pst')
+            await pg.fill('#q', 'thrasios'); await pg.wait_for_function("document.querySelector('#res').innerText.includes('Thrasios')")
+            tag = await pg.inner_text('#res .badp')
+            check('Picker explains a commander with no partner ability', 'no partner ability' in hint, hint)
+            check('Illegal pair is labelled in results', 'Not a legal pair' in tag, tag)
+            await pg.click('[data-res="0"]'); await pg.wait_for_selector('#prn .pt'); await pg.click('[data-print="-1"]')
+            warn = await pg.inner_text('.warnbox')
+            n_before = await pg.evaluate('__lf.S.players[4].cmds.map(c=>c.name).join("+")')
+            check('Choosing an illegal pair asks first and changes nothing yet', 'Not a legal commander pair' in warn and 'Thrasios' not in n_before, warn.replace(chr(10), ' ')[:90])
+            await pg.click('[data-pairok]'); await pg.wait_for_selector('details[data-pe="4"][open]')
+            cas = await pg.evaluate('__lf.S.players[4].cmds[1].casual')
+            check('Explicit override marks the seat as a casual pair', cas and 'Casual pair' in await pg.inner_text('details[data-pe="4"]'))
+            await open_seat(pg, 1)
+            check('Valid partners say why they qualify', 'Legal pair: Both have Partner' in await pg.inner_text('details[data-pe="1"]'))
+            await open_seat(pg, 5)
+            await pg.click('[data-rmc="5:0"]')
+            await pick(pg, 5, 0, 'pir')
+            if not await pg.evaluate('__lf.S.players[5].partner'): await pg.click('[data-partner="5"]')
+            await pg.click('[data-find="5:1"]'); await pg.fill('#q', 'toothy')
+            await pg.wait_for_function("document.querySelector('#res').innerText.includes('Toothy')")
+            qpw = [u for u, _ in mock.api_log if 'cards/search' in u][-1]
+            okt = await pg.inner_text('#res .okp')
+            check('"Partner with" searches only its named partner and marks it legal', '!%22Toothy' in qpw and 'Legal pair' in okt, qpw[:120])
+
+            # ---- V3.2: choose own image or commander art ----
+            await pg.keyboard.press('Escape')
+            await open_seat(pg, 2)
+            await pick(pg, 2, 0, 'wilson')
+            await pg.set_input_files('[data-art="2"]', '/tmp/upload.jpg'); await pg.wait_for_timeout(600)
+            src_own = await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .art img').src.slice(0,5)")
+            check('Uploading an image shows it, even with commander art set', src_own == 'data:', src_own)
+            await pg.click('[data-artuse="2:cmd"]'); await pg.wait_for_timeout(600)
+            src_cmd = await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .art img').src.slice(0,5)")
+            await pg.click('[data-artuse="2:own"]'); await pg.click('[data-savedeck="2"]')
+            did = await pg.evaluate('__lf.S.players[2].deckId')
+            await open_seat(pg, 0)
+            await pg.select_option('[data-deckpick="0"]', did); await pg.wait_for_timeout(500)
+            src_recv = await pg.evaluate("document.querySelector('.p[data-i=\"0\"] .art img').src.slice(0,5)")
+            check('Panel art switch works both ways and carries over with the deck', src_cmd in ('blob:', 'https') and src_recv == 'data:', f'{src_cmd} / {src_recv}')
+            await pg.keyboard.press('Escape')
             # ---- regression: transaction engine, undo out of order, recovery ----
             await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
             await pg.click('.seg[data-k=n] button[data-v="4"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
@@ -327,7 +391,7 @@ async def main():
             mock.mode = 'ok'
             await pg.click('[data-pback]'); await pg.click('#x')
             # art failure on a fresh seat: clear caches and force a missing image
-            await pg.evaluate('''(async()=>{const S=__lf.S;S.players[2].cmds=[{id:'zz',name:'Missing Art',type:'Legendary Creature',ci:['R'],set:'X',setName:'X',cn:'1',rel:'2020',uri:'',prints:'',kw:[],oracle:'',face:0,faces:[{name:'Missing Art',type:'',artist:'Nobody',art:'https://cards.scryfall.io/art_crop/front/z/z/missing.jpg',normal:'',small:''}]}];localStorage.setItem('lifeforge-v1',JSON.stringify(S))})()''')
+            await pg.evaluate('''(async()=>{const S=__lf.S;S.players[2].art='';S.players[2].artUse='cmd';S.players[2].cmds=[{id:'zz',name:'Missing Art',type:'Legendary Creature',ci:['R'],set:'X',setName:'X',cn:'1',rel:'2020',uri:'',prints:'',kw:[],oracle:'',face:0,faces:[{name:'Missing Art',type:'',artist:'Nobody',art:'https://cards.scryfall.io/art_crop/front/z/z/missing.jpg',normal:'',small:''}]}];localStorage.setItem('lifeforge-v1',JSON.stringify(S))})()''')
             mock.mode = 'img404'
             await pg.reload(); await pg.wait_for_timeout(1200)
             has = await pg.evaluate("document.querySelector('.p[data-i=\"2\"]').classList.contains('has-art')")

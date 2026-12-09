@@ -280,6 +280,56 @@
   "detail": ""
  },
  {
+  "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
+  "pass": true,
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxfk37hr03sth', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxfk37hr03sth', 'cmd': 'a2', 'art': True}"
+ },
+ {
+  "check": "Seat bank survives a reload",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Picker explains a commander with no partner ability",
+  "pass": true,
+  "detail": "Krenko has no partner ability, so no second commander is legal. Results are shown for casual pairs."
+ },
+ {
+  "check": "Illegal pair is labelled in results",
+  "pass": true,
+  "detail": "Not a legal pair: Krenko has no ability that allows a second commander."
+ },
+ {
+  "check": "Choosing an illegal pair asks first and changes nothing yet",
+  "pass": true,
+  "detail": "Not a legal commander pair  Krenko has no ability that allows a second commander.  You can"
+ },
+ {
+  "check": "Explicit override marks the seat as a casual pair",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "Valid partners say why they qualify",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "\"Partner with\" searches only its named partner and marks it legal",
+  "pass": true,
+  "detail": "https://api.scryfall.com/cards/search?q=toothy%20!%22Toothy%2C%20Imaginary%20Friend%22&order=edhrec&unique=cards"
+ },
+ {
+  "check": "Uploading an image shows it, even with commander art set",
+  "pass": true,
+  "detail": "data:"
+ },
+ {
+  "check": "Panel art switch works both ways and carries over with the deck",
+  "pass": true,
+  "detail": "blob: / data:"
+ },
+ {
   "check": "Undo out of order keeps poison consistent",
   "pass": true,
   "detail": "0"
@@ -322,7 +372,7 @@
  {
   "check": "Offline: cached commander art still shows",
   "pass": true,
-  "detail": "[True, True, True]"
+  "detail": "[True, True, True, True, True]"
  },
  {
   "check": "Offline: search explains it needs a connection",
