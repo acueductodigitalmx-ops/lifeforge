@@ -53,6 +53,7 @@ async def main():
             await pg.reload()
             sw = await pg.evaluate('!!navigator.serviceWorker.controller')
             check('Service worker installs and controls the page', sw)
+            check('First run shows a hint for the centre orb', await pg.is_visible('#hint'))
 
             # ---- commander search: debounce ----
             await open_seat(pg, 0)
@@ -83,6 +84,8 @@ async def main():
             await pg.click('[data-res="0"]'); await pg.wait_for_selector('#prn .pt:nth-child(3)', timeout=5000)
             n_prints = await pg.locator('#prn .pt').count()
             check('Alternate printings load (3 artworks)', n_prints == 3, str(n_prints))
+            flags = await pg.locator('#prn .flag').count()
+            check('Special-frame printing is flagged in the picker', flags == 1, f'{flags} flagged')
             await pg.screenshot(path=f'{OUT}/prints.png')
             await pg.click('[data-print="1"]'); await pg.wait_for_selector('details[data-pe="0"][open]')
             st = await pg.evaluate('__lf.S.players[0]')
@@ -184,8 +187,46 @@ async def main():
             await pg.select_option('[data-deckpick="5"]', deck_id)
             await pg.wait_for_timeout(600)
             s5 = await pg.evaluate('__lf.S.players[5]')
-            check('Select a saved deck for a seat when starting a game', s5['cmds'][0]['id'] == 'a2' and s5['deckId'] == deck_id and await pg.locator('.p[data-i="5"] .art img').count() == 1)
-            await pg.click('#x')
+            sel_ok =  s5['cmds'][0]['id'] == 'a2' and s5['deckId'] == deck_id and await pg.locator('.p[data-i="5"] .art img').count() == 1
+            check('Select a saved deck for a seat when starting a game', sel_ok)
+
+            # ---- QA regression: the same partner deck on two seats ----
+            await open_seat(pg, 1); await pg.click('[data-savedeck="1"]')
+            pid = await pg.evaluate('__lf.S.players[1].deckId')
+            await open_seat(pg, 4)
+            await pg.fill('[data-name="4"]', 'Bob')
+            await pg.click('[data-col="4:5"]')
+            await pg.select_option('[data-deckpick="4"]', pid); await pg.wait_for_timeout(500)
+            s4 = await pg.evaluate('__lf.S.players[4]')
+            check('Loading a deck keeps the receiving player\'s name', s4['name'] == 'Bob' and len(s4['cmds']) == 2, s4['name'])
+            check('Loading a deck keeps a manually chosen accent', s4['c'] == 5, str(s4['c']))
+            check('Restoring the deck\'s saved name is an explicit option', await pg.locator('[data-usename="4"]').count() == 1)
+            await pg.keyboard.press('Escape')
+            await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .chip[data-m=cmd]').click()")
+            probe_js = '''(()=>{const c=document.querySelector('.p[data-i="2"] .cmd');const tiles=[...c.querySelectorAll('.tadd')];
+              const labels=tiles.map(t=>t.querySelector('.tn').textContent+'|'+t.querySelector('.tw').textContent);
+              const hit=(el,sel)=>{el.scrollIntoView({block:'nearest',inline:'nearest'});const r=el.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!(e&&e.closest(sel)===el)};
+              const ok=tiles.map(t=>hit(t,'.tadd')),sub=[...c.querySelectorAll('.tsub')].map(t=>hit(t,'.tsub'));c.scrollTop=0;
+              return {n:tiles.length,labels,unique:new Set(labels).size===labels.length,reach:ok.every(Boolean)&&sub.every(Boolean)}})()'''
+            for w, h in [(1363, 936), (390, 844), (844, 390)]:
+                await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(400)
+                pr = await pg.evaluate(probe_js)
+                await pg.screenshot(path=f'{OUT}/cmd-side-{w}x{h}.png')
+                check(f'{w}×{h}: side-seat damage picker — every source and − button reachable', pr['n'] == 7 and pr['reach'], f"{pr['n']} sources")
+                check(f'{w}×{h}: duplicate decks show distinct source labels (player + seat)', pr['unique'], ' / '.join(pr['labels'][:4]))
+            await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(300)
+            await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .tadd[data-k=\"4\"]').click()")
+            v2 = await pg.evaluate('__lf.V[2].cmd')
+            check('Damage goes to the chosen seat\'s commander only', v2.get('4') == 1 and not v2.get('1'), json.dumps(v2))
+            await pg.click('#orb', force=True); await pg.click('[data-view="hist"]')
+            htitle = await pg.inner_text('.tx .th b')
+            await pg.locator('[data-u]').nth(0).click()
+            u = await pg.evaluate('__lf.V[2].cmd["4"]||0')
+            await pg.locator('[data-u]').nth(0).click()
+            r = await pg.evaluate('__lf.V[2].cmd["4"]||0')
+            check('History names commander and player; undo/redo hit that source', 'Bob' in htitle and u == 0 and r == 1, f'{htitle} · undo→{u} redo→{r}')
+            await pg.keyboard.press('Escape')
+            await pg.evaluate("document.querySelector('.p[data-i=\"2\"] .chip[data-m=life]').click()")
 
             # ---- layouts 2–6: readability and touch ----
             for n in (6, 5, 4, 3, 2):
@@ -206,7 +247,19 @@ async def main():
                 check(f'{n} players: touch zones reachable over the artwork', touch_ok, json.dumps([x['touch'] for x in probe]))
                 check(f'{n} players: life totals inside panel, glow and scrim present', read_ok, f"{sum(x['art'] for x in probe)} panels with art")
 
-            # contrast: brightest pixel luminance behind the life total on an art panel (scrim effect)
+            # landscape phone: 5–6 players switch to two facing rows
+            await pg.set_viewport_size({'width': 844, 'height': 390})
+            for n in (6, 5):
+                await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
+                await pg.click(f'.seg[data-k=n] button[data-v="{n}"]'); await pg.click('#ng'); await pg.click('#ng')
+                await pg.wait_for_timeout(700)
+                await pg.screenshot(path=f'{OUT}/layout-{n}-landscape.png')
+                rots = await pg.eval_on_selector_all('.p', 'e=>e.map(x=>x.dataset.r)')
+                probe = await pg.evaluate('''(()=>[...document.querySelectorAll('.p')].map(p=>{const up=p.querySelector('.hit.up').getBoundingClientRect(),dn=p.querySelector('.hit.dn').getBoundingClientRect();
+                  const cu=document.elementFromPoint(up.x+up.width/2,up.y+up.height/2),cd=document.elementFromPoint(dn.x+dn.width/2,dn.y+dn.height/2);return !!(cu&&cu.closest('.hit.up')&&cd&&cd.closest('.hit.dn'))}))()''')
+                check(f'Landscape {n} players: two facing rows, every touch zone reachable', '90' not in rots and '-90' not in rots and all(probe), f'{rots} {probe}')
+            await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(500)
+            check('Rotating back to portrait restores side seats', '90' in await pg.eval_on_selector_all('.p', 'e=>e.map(x=>x.dataset.r)'))
             # ---- regression: transaction engine, undo out of order, recovery ----
             await pg.click('#orb', force=True); await pg.click('[data-view="game"]')
             await pg.click('.seg[data-k=n] button[data-v="4"]'); await pg.click('#ng'); await pg.click('#ng'); await pg.wait_for_timeout(400)
@@ -232,6 +285,7 @@ async def main():
             before = await lives(pg)
             await pg.reload(); await pg.wait_for_timeout(600)
             check('Game recovers after reload', await lives(pg) == before, str(before))
+            check('Orb hint stays hidden after the orb has been used', not await pg.is_visible('#hint'))
 
             # multi-touch with two fingers on different seats
             cdp = await ctx.new_cdp_session(pg)

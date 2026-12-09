@@ -41,7 +41,13 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 #table[data-n="5"] .p:nth-of-type(3),#table[data-n="6"] .p:nth-of-type(3){grid-column:1/2}
 #table[data-n="5"] .p:nth-of-type(4),#table[data-n="6"] .p:nth-of-type(4){grid-column:4/5}
 #table[data-n="5"] .p:nth-of-type(5){grid-column:1/5}
-.p{position:relative;container-type:size;border-radius:24px;overflow:hidden;isolation:isolate;
+#table.land[data-n="6"]{grid-template:1fr 1fr/repeat(3,1fr)}
+#table.land[data-n="6"] .p:nth-of-type(n){grid-column:auto}
+#table.land[data-n="5"]{grid-template:1fr 1fr/repeat(6,1fr)}
+#table.land[data-n="5"] .p:nth-of-type(-n+2){grid-column:span 3}
+#table.land[data-n="5"] .p:nth-of-type(n+3){grid-column:span 2}
+#table.land[data-n="6"] .p:nth-of-type(3n+2) .name,#table.land[data-n="5"] .p:nth-of-type(4) .name{left:14px;translate:none;align-items:flex-start}
+.p{position:relative;container-type:size;border-radius:24px;overflow:hidden;overflow:clip;isolation:isolate;
   background:radial-gradient(110% 80% at 50% 55%,color-mix(in oklab,var(--c) 34%,#0c0a12) 0%,#0c0a12 72%);
   box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c) 50%,transparent),inset 0 0 70px color-mix(in oklab,var(--c) 22%,transparent);
   transition:box-shadow .3s,filter .5s,scale .2s}
@@ -49,7 +55,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .p[data-r="180"] .in{rotate:180deg}
 .p[data-r="90"] .in,.p[data-r="-90"] .in{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;translate:-50% -50%}
 .p[data-r="90"] .in{rotate:90deg}.p[data-r="-90"] .in{rotate:-90deg}
-.art{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity .4s}
+.art{position:absolute;inset:0;overflow:hidden;overflow:clip;opacity:0;transition:opacity .4s}
 .has-art .art{opacity:1}
 .art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 .art.split img{width:50%}.art.split img+img{left:50%}
@@ -57,6 +63,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 /* scrim: a separate layer over the art for legibility; the image itself is never filtered */
 .scrim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(58% 44% at 50% 52%,rgba(8,6,12,.8),rgba(8,6,12,.36) 75%),linear-gradient(rgba(8,6,12,.6),transparent 24%,transparent 74%,rgba(8,6,12,.65))}
 .has-art .scrim{opacity:1}
+.dim .scrim{background:radial-gradient(62% 50% at 50% 52%,rgba(8,6,12,.86),rgba(8,6,12,.6) 80%),linear-gradient(rgba(8,6,12,.78),rgba(8,6,12,.3) 30%,rgba(8,6,12,.3) 70%,rgba(8,6,12,.8))}
+.pt .flag{color:#ffcf8a}
 .has-art .num b{text-shadow:0 0 3px rgba(0,0,0,.95),0 2px 14px rgba(0,0,0,.8),0 0 18px var(--c),0 0 48px var(--c)}
 .has-art .num small{color:#e8e3ee;text-shadow:0 1px 3px #000}
 .sig{position:absolute;left:50%;top:50%;width:min(92cqw,92cqh);aspect-ratio:1;translate:-50% -50%;color:var(--c);opacity:.26;animation:spin 80s linear infinite;pointer-events:none}
@@ -85,7 +93,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .num small.warn{color:#ffb4a8;font-weight:600;text-shadow:0 0 10px rgba(255,60,60,.6)}
 .delta{font:600 clamp(18px,9cqw,30px)/1 Cinzel,serif;min-height:1.1em;opacity:0;translate:0 6px;transition:opacity .15s,translate .15s}
 .delta.show{opacity:1;translate:0 0}.delta.neg{color:#ff7a7a}.delta.pos{color:#9dffb8}
-.hit{position:absolute;left:0;right:0;height:50%;border:0;background:transparent;z-index:2;display:flex;justify-content:center;font:400 28px/1 Outfit;color:rgba(255,255,255,.16);touch-action:none}
+.hit{position:absolute;left:0;right:0;height:50%;border:0;background:transparent;z-index:2;display:flex;justify-content:center;font:400 34px/1 Outfit;color:rgba(255,255,255,.42);text-shadow:0 1px 6px rgba(0,0,0,.8);touch-action:none}
 .hit.up{top:0;align-items:flex-start;padding-top:52px}
 .hit.dn{bottom:0;align-items:flex-end;padding-bottom:56px}
 .hit:active{background:rgba(255,255,255,.04)}
@@ -96,29 +104,16 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .chips{position:absolute;bottom:8px;left:6px;right:6px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;z-index:3}
 .chip{min-height:40px;padding:0 8px;border-radius:999px;border:1px solid color-mix(in oklab,var(--c) 45%,transparent);background:rgba(0,0,0,.45);font-size:13px;font-weight:600}
 .chip[aria-pressed=true]{background:var(--c);color:#0c0a12;border-color:var(--c)}
-@container (max-height:210px){
-  .name{top:6px;left:8px;translate:none;align-items:flex-start;max-width:30%;min-height:32px;padding:2px 10px}
-  .name .dk{display:none}
-  .chips{left:auto;right:6px;top:6px;bottom:6px;flex-direction:column;flex-wrap:nowrap;justify-content:center}
-  .chip{min-height:36px}
-  .num{inset:38px 84px 2px 0}
-  .num b{font-size:clamp(36px,min(30cqw,40cqh),120px)}
-  .num small{margin-top:0;min-height:0}
-  .hit{right:84px}.hit.up{padding-top:6px;align-items:flex-start;justify-content:flex-end;padding-right:8px}.hit.dn{padding-bottom:6px;justify-content:flex-end;padding-right:8px}
-  .cmd{inset:44px 84px 6px 8px}
-  .num{flex-direction:row;flex-wrap:wrap;align-content:center;column-gap:10px}
-  .num small{flex-basis:100%;order:3}
-  .num .cr{flex-basis:100%;order:4;text-align:center}
-  .delta,.delta.show{translate:none;order:2}
-}
-.cmd{position:absolute;inset:52px 10px 56px;z-index:3;display:none;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));align-content:center;gap:8px;overflow:auto}
+.cmd{position:absolute;inset:52px 10px 56px;z-index:3;display:none;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));align-content:start;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:2px;touch-action:pan-y}
 .cmd h3{grid-column:1/-1;margin:0;text-align:center;font:600 14px Outfit;color:var(--mute)}
 [data-mode=cmd] .cmd{display:grid}
 [data-mode=cmd] .num,[data-mode=cmd] .hit{display:none}
 .tile{position:relative;border-radius:16px;border:1px solid var(--o);background:color-mix(in oklab,var(--o) 18%,rgba(0,0,0,.55));box-shadow:0 0 18px color-mix(in oklab,var(--o) 30%,transparent)}
 .tile.hot{animation:beat 1.2s ease-in-out infinite}
 .tadd{width:100%;min-height:64px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px}
-.tadd small{font-size:13px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tadd .tn{font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tadd .tw{display:flex;align-items:center;gap:4px;font-size:12px;color:#d6d0de;max-width:100%;overflow:hidden;white-space:nowrap}
+.tadd .tw i{flex:none;display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--o);color:#0c0a12;font:700 11px Outfit;font-style:normal}
 .tadd b{font:900 30px/1.1 Cinzel,serif;text-shadow:0 0 12px var(--o)}
 .tsub{position:absolute;top:2px;right:2px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.35);font-size:20px}
 .fall{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;pointer-events:none;text-align:center;padding:16px}
@@ -132,10 +127,32 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .first .go{display:block}
 #orb{position:absolute;left:50%;top:50%;translate:-50% -50%;z-index:5;width:66px;height:66px;border-radius:50%;border:0;padding:3px;
   background:conic-gradient(#ff5a36,#ffcf4a,#39d98a,#35a9ff,#b77bff,#ff5fa2,#ff5a36);box-shadow:0 0 26px rgba(255,255,255,.25),0 0 0 6px var(--bg);animation:spin 12s linear infinite}
+#hint{position:fixed;left:50%;top:calc(50% + 46px);translate:-50% 0;z-index:6;padding:6px 12px;border-radius:999px;background:rgba(246,241,231,.94);color:#0c0a12;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.5);animation:bob 2.4s ease-in-out infinite}
+#hint[hidden]{display:none}
+@keyframes bob{50%{translate:-50% 4px}}
 #orb span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2a2433,#0c0a12 70%)}
 #orb svg{width:30px;height:30px;animation:spin 12s linear infinite reverse}
+@container (max-height:210px){
+  .name{top:6px;left:8px;translate:none;align-items:flex-start;max-width:30%;min-height:32px;padding:2px 10px}
+  .name .dk{display:none}
+  .chips{left:auto;right:6px;top:6px;bottom:6px;flex-direction:column;flex-wrap:nowrap;justify-content:center}
+  .chip{min-height:36px}
+  .num{inset:38px 84px 2px 0}
+  .num b{font-size:clamp(36px,min(30cqw,40cqh),120px)}
+  .num small{margin-top:0;min-height:0}
+  .hit{right:84px}.hit.up{padding-top:6px;align-items:flex-start;justify-content:flex-end;padding-right:8px}.hit.dn{padding-bottom:6px;justify-content:flex-end;padding-right:8px}
+  .cmd{inset:42px 84px 4px 6px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+  .cmd h3{display:none}
+  .tadd{min-height:48px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-items:center;text-align:left;padding:4px 40px 4px 8px;column-gap:6px}
+  .tadd .tn{grid-column:1}.tadd .tw{grid-column:1}.tadd b{grid-column:2;grid-row:1/3;font-size:24px}
+  .num{flex-direction:row;flex-wrap:wrap;align-content:center;column-gap:10px}
+  .num small{flex-basis:100%;order:3}
+  .num .cr{flex-basis:100%;order:4;text-align:center}
+  .delta,.delta.show{translate:none;order:2}
+}
 </style>
 <main id="table" aria-label="Game table"></main>
+<div id="hint" hidden>Tap the orb for the menu</div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(4,3,8,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -304,7 +321,9 @@ const col=i=>COLORS[S.players[i].c%COLORS.length][1];
 const who=i=>`<span class="dot" style="--c:${col(i)}"></span>${esc(nm(i))}`;
 const face=c=>c&&(c.faces[c.face]||c.faces[0]);
 const shortName=c=>String(c.name).split(' // ')[0].split(',')[0];
-const srcName=k=>{const j=parseInt(k,10),b=String(k).endsWith('b'),p=S.players[j];const c=p&&p.cmds&&p.cmds[b?1:0];return c?shortName(c):nm(j)+(b?' (partner)':'')};
+const srcInfo=k=>{const j=parseInt(k,10),b=String(k).endsWith('b'),p=S.players[j];const c=p&&p.cmds&&p.cmds[b?1:0];return {j,b,cmd:c?shortName(c):(b?'Partner':'Commander'),who:nm(j),has:!!c}};
+// full label always names the player, so two seats running the same deck can never be confused
+const srcName=(k,short)=>{const x=srcInfo(k);return short?(x.has?x.cmd:x.who+(x.b?' (partner)':'')):(x.has?`${x.cmd} (${x.who})`:x.who+(x.b?' (partner)':''))};
 const dead=i=>{const p=S.players[i],v=V[i];return p.out||v.life<=0||v.poison>=10||Object.values(v.cmd).some(x=>x>=21)};
 const lowAt=()=>S.start>=30?10:5;
 const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
@@ -360,7 +379,7 @@ function norm(c){
   const fs=top.length?top:(c.card_faces||[]).filter(f=>f.image_uris).map(f=>({name:f.name,type:f.type_line,artist:f.artist||c.artist,img:f.image_uris}));
   return {id:String(c.id||''),oid:String(c.oracle_id||''),name:String(c.name||''),type:String(c.type_line||(c.card_faces&&c.card_faces[0]&&c.card_faces[0].type_line)||''),
     ci:(c.color_identity||[]).filter(x=>'WUBRG'.includes(x)),set:String(c.set||'').toUpperCase(),setName:String(c.set_name||''),cn:String(c.collector_number||''),
-    rel:String(c.released_at||'').slice(0,4),uri:okPage(c.scryfall_uri)?c.scryfall_uri:'',prints:okApi(c.prints_search_uri)?c.prints_search_uri:'',
+    rel:String(c.released_at||'').slice(0,4),loud:!!c.full_art||(c.frame_effects||[]).some(f=>['showcase','fullart','inverted'].includes(f)),uri:okPage(c.scryfall_uri)?c.scryfall_uri:'',prints:okApi(c.prints_search_uri)?c.prints_search_uri:'',
     kw:(c.keywords||[]).map(String),oracle:String(c.oracle_text||(c.card_faces||[]).map(f=>f.oracle_text||'').join('\n')),face:0,
     faces:fs.map(f=>({name:String(f.name||''),type:String(f.type||''),artist:String(f.artist||''),art:okImg(f.img.art_crop)?f.img.art_crop:'',normal:okImg(f.img.normal)?f.img.normal:'',small:okImg(f.img.small)?f.img.small:''})).filter(f=>f.art||f.normal)};
 }
@@ -388,8 +407,8 @@ const CRACK=`<svg class="crack" viewBox="0 0 100 100" preserveAspectRatio="none"
 const ORB=`<button id="orb" aria-label="Open actions"><span><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#f6f1e7" stroke-width="1.6"><path d="M20 3 L26 14 L37 20 L26 26 L20 37 L14 26 L3 20 L14 14Z"/><circle cx="20" cy="20" r="4.5"/></g></svg></span></button>`;
 
 function build(){
-  T.dataset.n=S.n;
-  T.innerHTML=S.players.map((p,i)=>`<section class="p" data-i="${i}" data-r="${ROT[S.n][i]}"><div class="in">
+  T.dataset.n=S.n;wasLand=land();T.classList.toggle('land',wasLand);
+  T.innerHTML=S.players.map((p,i)=>`<section class="p" data-i="${i}" data-r="${rotOf(i)}"><div class="in">
     <div class="art"></div><div class="scrim"></div><div class="motes"></div>${SIG}${CRACK}
     <button class="name" aria-label="Edit seat ${i+1}"><span class="nm"></span><span class="dk"></span></button>
     <div class="num"><span class="delta"></span><b></b><small></small><span class="cr"></span></div>
@@ -402,6 +421,11 @@ function build(){
   </div></section>`).join('')+ORB;
   S.players.forEach((_,i)=>paint(i));
 }
+// wide screens: 5–6 players sit in two facing rows instead of rotating side seats
+const land=()=>S.n>=5&&innerWidth>innerHeight*1.15;
+const rotOf=i=>land()?(i<(S.n===6?3:2)?180:0):ROT[S.n][i];
+let wasLand=null;
+addEventListener('resize',()=>{if(land()!==wasLand)build()});
 const keysFrom=j=>S.players[j].partner?[String(j),j+'b']:[String(j)];
 
 function paintArt(el,p){
@@ -418,6 +442,7 @@ function paintArt(el,p){
   }
   box.querySelectorAll('img').forEach(im=>{im.style.objectPosition=`${v.x}% ${v.y}%`;im.style.transformOrigin=`${v.x}% ${v.y}%`;im.style.transform=v.z>1?`scale(${v.z})`:''});
   el.classList.toggle('has-art',list.length>0);
+  el.classList.toggle('dim',!!p.dim&&list.length>0);
   const arts=[...new Set(list.filter(x=>x.remote&&x.artist).map(x=>x.artist))];
   el.querySelector('.cr').textContent=arts.length?`Illus. ${arts.join(' & ')} · © WotC`:'';
 }
@@ -447,7 +472,7 @@ function paint(i){
   el.querySelector('[data-m=poison]').textContent=pois?`Poison ${pois}`:'Poison';
   if(p.mode==='cmd'){
     el.querySelector('.cmd').innerHTML=`<h3>Life ${v.life} · tap who hit you</h3>`+S.players.map((o,j)=>j===i?'':keysFrom(j).map(k=>{const n=Math.max(0,v.cmd[k]||0);
-      return `<div class="tile${n>=15?' hot':''}" style="--o:${col(j)}"><button class="tadd" data-k="${k}"><small>${esc(srcName(k))}</small><b>${n}</b></button><button class="tsub" data-k="${k}" aria-label="Undo one from ${esc(srcName(k))}">−</button></div>`}).join('')).join('');
+      const x=srcInfo(k);return `<div class="tile${n>=15?' hot':''}" style="--o:${col(j)}"><button class="tadd" data-k="${k}" aria-label="${esc(srcName(k))}, ${n} damage. Add one."><span class="tn">${esc(x.has?x.cmd:x.who)}</span><span class="tw"><i>${j+1}</i>${esc(x.has?x.who:(x.b?'partner':'commander'))}</span><b>${n}</b></button><button class="tsub" data-k="${k}" aria-label="Undo one from ${esc(srcName(k))}">−</button></div>`}).join('')).join('');
   }
 }
 const paintAll=()=>S.players.forEach((_,i)=>paint(i));
@@ -560,8 +585,11 @@ function refreshPv(){
 function actV(){
   const tg=targets(),canLL=B.type==='dmg'||B.type==='cmd',ok=Object.keys(plan()).length>0,dk=seatDeck(B.src),list=scList();
   return `<p class="lbl">Who did it</p><div class="pl" data-k="src">${S.players.map((_,i)=>`<button data-v="${i}" style="--c:${col(i)}" aria-pressed="${B.src===i}">${esc(nm(i))}</button>`).join('')}</div>
+  <p class="lbl">Shortcuts</p>
+  <p class="note" style="margin-bottom:8px">${dk?`Showing ${esc(dk.name)}'s shortcuts first. New ones save to that deck.`:'Shared shortcuts. Give this seat a saved deck to keep shortcuts per deck.'}</p>
+  <div class="scs">${list.map(s=>`<span class="sc"><button data-sc="${s.ref}">${esc(s.name)}<small>${s.tag?esc(s.tag)+' · ':''}${esc(TN[s.type]||'')} ${+s.amt||0}${s.mode==='opps'?' · opponents':s.mode==='all'?' · everyone':''}${s.ll?' · lifelink':''}</small></button><button class="x" data-del="${s.ref}" aria-label="Delete ${esc(s.name)}">×</button></span>`).join('')||'<p class="note">No shortcuts yet.</p>'}</div>
   <p class="lbl">What happened</p><div class="g3">${TYPES.map(([k,l])=>`<button data-type="${k}" aria-pressed="${B.type===k}">${l}</button>`).join('')}</div>
-  ${B.type==='cmd'&&S.players[B.src].partner?`<div class="g2 sp"><button data-part="0" aria-pressed="${!B.part}">${esc(srcName(B.src+''))}</button><button data-part="1" aria-pressed="${B.part}">${esc(srcName(B.src+'b'))}</button></div>`:''}
+  ${B.type==='cmd'&&S.players[B.src].partner?`<div class="g2 sp"><button data-part="0" aria-pressed="${!B.part}">${esc(srcName(B.src+'',true))}</button><button data-part="1" aria-pressed="${B.part}">${esc(srcName(B.src+'b',true))}</button></div>`:''}
   <p class="lbl">How much${tg.length>1?' to each':''}</p>
   <div class="amt"><button data-a="-1" aria-label="Less">−</button><input id="amt" type="number" inputmode="numeric" min="0" max="999" value="${B.amt}" aria-label="Amount"><button data-a="1" aria-label="More">+</button></div>
   <div class="qk">${[1,2,3,5,7,10].map(v=>`<button data-q="${v}" aria-pressed="${B.amt===v}">${v}</button>`).join('')}</div>
@@ -572,9 +600,7 @@ function actV(){
   ${B.type==='drain'?`<p class="note">Drain: each target loses the amount, ${esc(nm(B.src))} gains the total.</p>`:''}
   <div class="pv">${pvHTML()}</div>
   <button class="btn prime" id="apply" style="width:100%"${ok?'':' disabled'}>${applyTxt()}</button>
-  <p class="lbl">Shortcuts</p>
-  <p class="note" style="margin-bottom:8px">${dk?`Showing ${esc(dk.name)}'s shortcuts first. New ones save to that deck.`:'Shared shortcuts. Give this seat a saved deck to keep shortcuts per deck.'}</p>
-  <div class="scs">${list.map(s=>`<span class="sc"><button data-sc="${s.ref}">${esc(s.name)}<small>${s.tag?esc(s.tag)+' · ':''}${esc(TN[s.type]||'')} ${+s.amt||0}${s.mode==='opps'?' · opponents':s.mode==='all'?' · everyone':''}${s.ll?' · lifelink':''}</small></button><button class="x" data-del="${s.ref}" aria-label="Delete ${esc(s.name)}">×</button></span>`).join('')||'<p class="note">No shortcuts yet.</p>'}</div>
+  <p class="lbl">Save this action as a shortcut</p>
   <div class="savebar"><input id="scn" class="tx1" maxlength="40" placeholder="Name this action, e.g. Zulaport" value="${esc(B.nm)}" aria-label="Shortcut name"><button class="btn" id="scsave">Save</button></div>`;
 }
 function histV(){
@@ -600,6 +626,7 @@ function seatV(p,i){
   <div class="pb">
     <div class="pe1"><input class="tx1" data-name="${i}" maxlength="18" value="${esc(p.name)}" aria-label="Name for seat ${i+1}">
       <div class="sw">${COLORS.map((c,k)=>`<button data-col="${i}:${k}" style="--s:${c[1]}" aria-pressed="${p.c===k}" aria-label="${c[0]}"></button>`).join('')}</div></div>
+    ${dk&&dk.player&&dk.player!==p.name?`<button class="btn sm" data-usename="${i}" style="justify-self:start">Use the deck's saved name: ${esc(dk.player)}</button>`:''}
     <select class="tx1" data-deckpick="${i}" aria-label="Saved deck for seat ${i+1}"><option value="">No saved deck</option>${D.map(d=>`<option value="${esc(d.id)}"${p.deckId===d.id?' selected':''}>${esc(d.name)}</option>`).join('')}</select>
     <input class="tx1" data-deck="${i}" maxlength="40" value="${esc(p.deck)}" placeholder="Deck name (optional)" aria-label="Deck name for seat ${i+1}">
     ${cmdRow(i,0)}
@@ -609,6 +636,7 @@ function seatV(p,i){
       <div class="rng"><label for="az${i}">Zoom</label><input id="az${i}" type="range" min="1" max="2.5" step="0.05" value="${v.z}" data-av="${i}:z"></div>`:''}
     <div class="pe2">
       ${arts.length?`<button class="btn sm" data-avreset="${i}">Reset framing</button>`:''}
+      ${arts.length?`<button class="btn sm" data-dim="${i}" aria-pressed="${!!p.dim}">Darker backdrop</button>`:''}
       ${twoArt?`<button class="btn sm" data-split="${i}" aria-pressed="${!!p.split}">Split art</button>`:''}
       <button class="btn sm" data-partner="${i}" aria-pressed="${p.partner}">Partner or background</button>
       <label class="btn sm">${p.art?'Change own image':'Upload own image'}<input type="file" accept="image/*" data-art="${i}" hidden></label>
@@ -625,15 +653,16 @@ function decksV(){
     <button class="btn sm" data-ddup="${esc(d.id)}">Duplicate</button><button class="btn sm warn" data-ddel="${esc(d.id)}">Delete</button></div>`).join('');
 }
 function gameV(){
-  return `<div class="acts"><button class="btn prime" id="go">Choose who goes first</button><button class="btn" id="rc">Game recap</button></div>
-  <h2 class="h">Players</h2><p class="note">Tap a seat to set its name, commander, art and deck.</p>${S.players.map(seatV).join('')}
-  <h2 class="h">Saved decks</h2>${decksV()}
+  return `<div class="g2"><button class="btn prime" id="go">Who goes first</button><button class="btn" id="rc">Game recap</button></div>
   <h2 class="h">Table</h2>
   <p class="lbl">Players</p><div class="seg" data-k="n">${[2,3,4,5,6].map(v=>`<button data-v="${v}" aria-pressed="${cfg.n===v}">${v}</button>`).join('')}</div>
   <p class="lbl">Starting life</p><div class="seg" data-k="start">${[20,30,40].map(v=>`<button data-v="${v}" aria-pressed="${cfg.start===v}">${v}</button>`).join('')}</div>
+  <div class="acts"><button class="btn warn" id="ng">New game</button></div>
   <p class="note">Player count and starting life apply when you start a new game. Seats keep their names, decks and art.</p>
+  <h2 class="h">Players</h2><p class="note">Tap a seat to set its name, commander, art and deck.</p>${S.players.map(seatV).join('')}
+  <h2 class="h">Saved decks</h2>${decksV()}
   <button class="tog" id="calm" aria-pressed="${!!S.calm}"><span></span>Low-power mode: stop background animation</button>
-  <div class="acts"><button class="btn warn" id="ng">New game</button><button class="btn" id="x">Back to the table</button></div>
+  <div class="acts"><button class="btn" id="x">Back to the table</button></div>
   <p class="legal">Lifeforge is free: no ads, no accounts, no paid content. Your games, decks and cached art stay on this device.<br><br>
   Card data and images are provided by <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Lifeforge is not produced by or endorsed by Scryfall.
   Card names, images and artwork are ™ and © Wizards of the Coast; each artwork is credited to its artist on the seat that shows it.<br><br>
@@ -681,7 +710,7 @@ function resultsHTML(){
 }
 function printsHTML(){
   const cur=S.players[pk.seat].cmds[pk.slot];
-  return pk.prints.map((c,k)=>{const f=face(c);return `<button class="pt" data-print="${k}" aria-pressed="${!!cur&&cur.id===c.id}"><img src="${esc(f.art||f.small)}" alt="" loading="lazy"><b>${esc(c.setName)}</b><small>${esc(c.set)} #${esc(c.cn)} · ${esc(c.rel)}</small><small>Illus. ${esc(f.artist||'unknown')}</small></button>`}).join('');
+  return pk.prints.map((c,k)=>{const f=face(c);return `<button class="pt" data-print="${k}" aria-pressed="${!!cur&&cur.id===c.id}"><img src="${esc(f.art||f.small)}" alt="" loading="lazy"><b>${esc(c.setName)}</b>${c.loud?'<small class="flag">Special frame: card text may show behind the panel</small>':''}<small>${esc(c.set)} #${esc(c.cn)} · ${esc(c.rel)}</small><small>Illus. ${esc(f.artist||'unknown')}</small></button>`}).join('');
 }
 function pickV(){
   const head=`<div class="ph"><button class="btn sm" data-pback>Back</button><b>${pk.slot?'Partner or background':'Commander'} for ${esc(nm(pk.seat))}</b></div>`;
@@ -740,7 +769,8 @@ function choose(c){
   p.cmds[pk.slot]=c;
   if(pk.slot)p.partner=true;
   let note='';
-  if(first&&c.ci.length){const k=ACCENT[c.ci[0]];if(k!=null&&k!==p.c){p.c=k;note=` Accent set to ${COLORS[k][0]}.`}}
+  if(first&&c.ci.length&&!p.cManual){const k=ACCENT[c.ci[0]];if(k!=null&&k!==p.c){p.c=k;note=` Accent set to ${COLORS[k][0]}; tap a colour to choose your own.`}}
+  if(c.loud){p.dim=true;p.view={x:50,y:40,z:1.3};note+=' Special frame: zoomed in with a darker backdrop.'}
   prefetch(c);save();paintAll();
   openSeat=pk.seat;view='game';render();
   const pe=SV.querySelector(`[data-pe="${pk.seat}"]`);pe&&pe.scrollIntoView({block:'start'});
@@ -784,14 +814,15 @@ function loadArt(i,file){
 }
 function deckFromSeat(i,id,old){
   const p=S.players[i];
-  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
+  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,dim:!!p.dim,view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
 }
 function loadDeck(i,id){
   const p=S.players[i];
   if(!id){p.deckId=null;return}
   const d=D.find(x=>x.id===id);if(!d)return;
-  Object.assign(p,{deckId:d.id,deck:d.name,c:d.c,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
-  if(d.player)p.name=d.player;
+  Object.assign(p,{deckId:d.id,deck:d.name,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,dim:!!d.dim,view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
+  // the player's name is never replaced by a deck; the deck's accent applies only if this seat has no manual accent and no other seat already uses it
+  if(!p.cManual&&d.c!=null&&!S.players.some((o,j)=>o!==p&&o.c===d.c))p.c=d.c;
   p.cmds.forEach(prefetch);
 }
 
@@ -834,7 +865,9 @@ SH.addEventListener('click',e=>{
   if(b=q('[data-u]')){toggleTx(b.dataset.u);render();return}
   if(q('#undolast')){const l=[...S.log].reverse().find(x=>!x.undone);if(l)toggleTx(l.id);render();return}
   // seats
-  if(b=q('[data-col]')){const [i,k]=two(b.dataset.col);S.players[i].c=k;save();paintAll();render();return}
+  if(b=q('[data-col]')){const [i,k]=two(b.dataset.col);S.players[i].c=k;S.players[i].cManual=true;save();paintAll();render();return}
+  if(b=q('[data-usename]')){const i=+b.dataset.usename,dk=seatDeck(i);if(dk&&dk.player){S.players[i].name=dk.player;save();paintAll();render()}return}
+  if(b=q('[data-dim]')){const p=S.players[+b.dataset.dim];p.dim=!p.dim;save();paint(+b.dataset.dim);render();return}
   if(b=q('[data-noart]')){S.players[+b.dataset.noart].art='';save();paint(+b.dataset.noart);render();return}
   if(b=q('[data-partner]')){const p=S.players[+b.dataset.partner];p.partner=!p.partner;if(!p.partner)p.cmds.length=Math.min(p.cmds.length,1);save();paintAll();render();return}
   if(b=q('[data-out]')){const i=+b.dataset.out;S.players[i].out=!S.players[i].out;save();paint(i);render();return}
@@ -888,7 +921,7 @@ const endHold=e=>{const hd=holds.get(e.pointerId);if(hd){clearTimeout(hd.t);clea
 T.addEventListener('contextmenu',e=>e.preventDefault());
 T.addEventListener('click',e=>{
   const t=e.target;
-  if(t.closest('#orb')){openSheet('act');return}
+  if(t.closest('#orb')){openSheet('act');hideHint();return}
   const el=t.closest('.p');if(!el)return;
   const i=+el.dataset.i,p=S.players[i];
   const hit=t.closest('.hit');
@@ -915,6 +948,9 @@ function pickFirst(){
   tick();
 }
 
+const HINT=document.getElementById('hint');
+function hideHint(){HINT.hidden=true;try{localStorage.setItem('lifeforge-orb-seen','1')}catch(e){}}
+try{HINT.hidden=!!localStorage.getItem('lifeforge-orb-seen')}catch(e){HINT.hidden=false}
 build();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
   window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});

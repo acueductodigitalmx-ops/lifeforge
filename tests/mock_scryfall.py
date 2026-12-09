@@ -28,6 +28,7 @@ ATRAXA = [card(f'a{n}', 'oatraxa', "Atraxa, Praetors' Voice", 'Legendary Creatur
                ['Flying', 'Vigilance', 'Deathtouch', 'Lifelink', 'Proliferate'], 'Flying, vigilance, deathtouch, lifelink',
                set_=s, set_name=sn, cn=str(n), year=y, artist=a)
           for n, s, sn, y, a in [(1, 'c16', 'Commander 2016', '2016', 'Artist One'), (2, '2xm', 'Double Masters', '2020', 'Artist Two'), (3, 'one', 'Phyrexia Showcase', '2023', 'Artist Three')]]
+ATRAXA[2]['full_art'] = True; ATRAXA[2]['frame_effects'] = ['showcase']
 KRAUM = card('k1', 'okraum', 'Kraum, Ludevic\'s Opus', 'Legendary Creature — Zombie Horror', 'UR', ['Flying', 'Haste', 'Partner'], 'Partner', artist='Artist Four')
 TYMNA = card('t1', 'otymna', 'Tymna the Weaver', 'Legendary Creature — Human Cleric', 'WB', ['Lifelink', 'Partner'], 'Partner', artist='Artist Five')
 WILSON = card('w1', 'owilson', 'Wilson, Refined Grizzly', 'Legendary Creature — Bear Warrior', 'G', ['Reach', 'Trample', 'Ward', 'Choose a Background'], 'Choose a Background', artist='Artist Six')

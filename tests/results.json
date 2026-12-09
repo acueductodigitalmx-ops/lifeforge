@@ -5,6 +5,11 @@
   "detail": ""
  },
  {
+  "check": "First run shows a hint for the centre orb",
+  "pass": true,
+  "detail": ""
+ },
+ {
   "check": "Search is debounced (4 keystrokes \u2192 1 request)",
   "pass": true,
   "detail": "1 request(s)"
@@ -33,6 +38,11 @@
   "check": "Alternate printings load (3 artworks)",
   "pass": true,
   "detail": "3"
+ },
+ {
+  "check": "Special-frame printing is flagged in the picker",
+  "pass": true,
+  "detail": "1 flagged"
  },
  {
   "check": "Chosen printing is stored with its ID",
@@ -150,6 +160,61 @@
   "detail": ""
  },
  {
+  "check": "Loading a deck keeps the receiving player's name",
+  "pass": true,
+  "detail": "Bob"
+ },
+ {
+  "check": "Loading a deck keeps a manually chosen accent",
+  "pass": true,
+  "detail": "5"
+ },
+ {
+  "check": "Restoring the deck's saved name is an explicit option",
+  "pass": true,
+  "detail": ""
+ },
+ {
+  "check": "1363\u00d7936: side-seat damage picker \u2014 every source and \u2212 button reachable",
+  "pass": true,
+  "detail": "7 sources"
+ },
+ {
+  "check": "1363\u00d7936: duplicate decks show distinct source labels (player + seat)",
+  "pass": true,
+  "detail": "Atraxa|1Player 1 / Kraum|2Player 2 / Tymna the Weaver|2Player 2 / Esika|4Player 4"
+ },
+ {
+  "check": "390\u00d7844: side-seat damage picker \u2014 every source and \u2212 button reachable",
+  "pass": true,
+  "detail": "7 sources"
+ },
+ {
+  "check": "390\u00d7844: duplicate decks show distinct source labels (player + seat)",
+  "pass": true,
+  "detail": "Atraxa|1Player 1 / Kraum|2Player 2 / Tymna the Weaver|2Player 2 / Esika|4Player 4"
+ },
+ {
+  "check": "844\u00d7390: side-seat damage picker \u2014 every source and \u2212 button reachable",
+  "pass": true,
+  "detail": "7 sources"
+ },
+ {
+  "check": "844\u00d7390: duplicate decks show distinct source labels (player + seat)",
+  "pass": true,
+  "detail": "Atraxa|1Player 1 / Kraum|2Player 2 / Tymna the Weaver|2Player 2 / Esika|4Player 4"
+ },
+ {
+  "check": "Damage goes to the chosen seat's commander only",
+  "pass": true,
+  "detail": "{\"4\": 1}"
+ },
+ {
+  "check": "History names commander and player; undo/redo hit that source",
+  "pass": true,
+  "detail": "Kraum (Bob) \u2192 Player 3 commander damage \u00b7 undo\u21920 redo\u21921"
+ },
+ {
   "check": "6 players: touch zones reachable over the artwork",
   "pass": true,
   "detail": "[true, true, true, true, true, true]"
@@ -157,7 +222,7 @@
  {
   "check": "6 players: life totals inside panel, glow and scrim present",
   "pass": true,
-  "detail": "5 panels with art"
+  "detail": "6 panels with art"
  },
  {
   "check": "5 players: touch zones reachable over the artwork",
@@ -167,7 +232,7 @@
  {
   "check": "5 players: life totals inside panel, glow and scrim present",
   "pass": true,
-  "detail": "4 panels with art"
+  "detail": "5 panels with art"
  },
  {
   "check": "4 players: touch zones reachable over the artwork",
@@ -200,6 +265,21 @@
   "detail": "2 panels with art"
  },
  {
+  "check": "Landscape 6 players: two facing rows, every touch zone reachable",
+  "pass": true,
+  "detail": "['180', '180', '180', '0', '0', '0'] [True, True, True, True, True, True]"
+ },
+ {
+  "check": "Landscape 5 players: two facing rows, every touch zone reachable",
+  "pass": true,
+  "detail": "['180', '180', '0', '0', '0'] [True, True, True, True, True]"
+ },
+ {
+  "check": "Rotating back to portrait restores side seats",
+  "pass": true,
+  "detail": ""
+ },
+ {
   "check": "Undo out of order keeps poison consistent",
   "pass": true,
   "detail": "0"
@@ -223,6 +303,11 @@
   "check": "Game recovers after reload",
   "pass": true,
   "detail": "['19', '40', '1', '40']"
+ },
+ {
+  "check": "Orb hint stays hidden after the orb has been used",
+  "pass": true,
+  "detail": ""
  },
  {
   "check": "Two fingers hold-to-count on two seats at once",
