@@ -55,14 +55,19 @@
   "detail": "4"
  },
  {
-  "check": "art_crop shows on the battlefield panel",
+  "check": "Tall panel (auto) shows the whole card, uncropped",
+  "pass": true,
+  "detail": "{\"w\": 488, \"src\": \"blob:\", \"card\": true}"
+ },
+ {
+  "check": "\"Art only\" shows the art_crop on the battlefield panel",
   "pass": true,
   "detail": "{\"w\": 626, \"src\": \"blob:\"}"
  },
  {
   "check": "Selected artwork cached locally in IndexedDB (as a blob)",
   "pass": true,
-  "detail": "1 cached, img src blob:"
+  "detail": "2 cached, img src blob:"
  },
  {
   "check": "Panel uses the art_crop image",
@@ -260,6 +265,11 @@
   "detail": "5 panels with art"
  },
  {
+  "check": "4 players: partner art picks the best fit automatically (stacked whole cards)",
+  "pass": true,
+  "detail": "{\"stack\": true, \"cards\": 2, \"imgs\": 2}"
+ },
+ {
   "check": "4 players: touch zones reachable over the artwork",
   "pass": true,
   "detail": "[true, true, true, true]"
@@ -278,6 +288,11 @@
   "check": "3 players: life totals inside panel, glow and scrim present",
   "pass": true,
   "detail": "3 panels with art"
+ },
+ {
+  "check": "2 players: partner art picks the best fit automatically (stacked art)",
+  "pass": true,
+  "detail": "{\"stack\": true, \"cards\": 0, \"imgs\": 2}"
  },
  {
   "check": "2 players: touch zones reachable over the artwork",
@@ -307,7 +322,7 @@
  {
   "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
   "pass": true,
-  "detail": "{'name': 'Retain Me', 'deckId': 'mxg1oar7t1wbt', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxg1oar7t1wbt', 'cmd': 'a2', 'art': True}"
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxg2ubl8i9lus', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxg2ubl8i9lus', 'cmd': 'a2', 'art': True}"
  },
  {
   "check": "Seat bank survives a reload",
@@ -387,7 +402,7 @@
  {
   "check": "Two fingers hold-to-count on two seats at once",
   "pass": true,
-  "detail": "['19', '40', '1', '40'] \u2192 ['19', '40', '7', '46']"
+  "detail": "['19', '40', '1', '40'] \u2192 ['19', '40', '8', '47']"
  },
  {
   "check": "Offline: app opens from the service worker and play continues",
@@ -442,7 +457,7 @@
  {
   "check": "Dice and coin",
   "pass": true,
-  "detail": "d20: 7 / Coin: Tails"
+  "detail": "d20: 15 / Coin: Heads"
  },
  {
   "check": "Last one standing is detected and offers the recap",

@@ -13,6 +13,16 @@ V3 builds on V2 and keeps its look, transaction engine, undo/redo, multi-touch h
 - **Uploading your own image** still works as a fallback.
 - **Works as a PWA:** manifest, service worker, icons, and offline play.
 
+## V3.5: backgrounds fit the panel instead of zooming in
+
+Scryfall's art crop is wide (about 1.37:1), but most seats are tall when the phone is upright, so filling the panel zoomed in until only a strip of the art showed.
+
+- **Background: Auto / Whole card / Art only** for each seat, saved with decks.
+  - Auto shows the **whole card**, uncropped and centred, on tall panels, and the **art crop** on wide ones (side seats, landscape, short panels).
+  - Auto re-checks when the phone rotates.
+- **Partner commanders get the best arrangement automatically:** side by side or stacked, as whole cards or art, whichever best matches the panel's shape. For example, stacked cards on tall 4-player seats and stacked art on wide 2-player seats.
+- **Whole cards are never zoomed or filtered,** so the artist and copyright line on the card always stays visible. Framing and zoom apply only to the art crop.
+
 ## V3.4.1: recap fixes from QA
 
 - **No winner is picked for you while several players are alive.** End game & recap only preselects when exactly one player is left. Otherwise the table picks the winner, or chooses **No winner** for a draw or an unfinished game. That's saved as a game with no winner and doesn't count toward anyone's wins. Share, Save and Finish stay disabled until a result is chosen.
@@ -74,7 +84,7 @@ Any static host works. There's no backend and no API proxy, because Scryfall's A
 
 The site has to be served over HTTPS for the service worker and install prompt to work. All three hosts above provide HTTPS automatically.
 
-**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.4.1`) so installed copies pick up the new version.
+**On each release,** bump `SHELL_CACHE` in `sw.js` (currently `lifeforge-shell-v3.5.0`) so installed copies pick up the new version.
 
 ## How the Scryfall integration follows the rules
 
@@ -118,7 +128,7 @@ Searches debounce for 400 ms. A new search cancels the previous one with `AbortC
 cd tests && python3 run_tests.py
 ```
 
-The last run passed 103 of 103 checks, including the V3.4.1 regressions (no forced winner, No winner saves as a draw, the persistent Recap bar through undo and redo, wrapped awards staying above the footer), V3.4 (tax counting, Monarch and Initiative badges, dice, last-one-standing prompt, 1080×1350 recap card, image download, winner change, saving to history and win counts), the V3.3 pinned favorites (2-tap apply, 1-tap undo, the ★ not covering + or − on compact seats), the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
+The last run passed 106 of 106 checks, including V3.5 (whole card on tall panels, Art only override, automatic partner arrangement), the V3.4.1 regressions (no forced winner, No winner saves as a draw, the persistent Recap bar through undo and redo, wrapped awards staying above the footer), V3.4 (tax counting, Monarch and Initiative badges, dice, last-one-standing prompt, 1080×1350 recap card, image download, winner change, saving to history and win counts), the V3.3 pinned favorites (2-tap apply, 1-tap undo, the ★ not covering + or − on compact seats), the V3.2 regressions (seat bank across player counts and reload, illegal pair warning and casual override, legal-pair reasons, Partner-with search, own-image vs commander-art switch carried by decks), and regressions for every QA finding: the same partner deck on two seats, the side-seat damage picker at 1363×936, 390×844 and 844×390, deck loading keeping name and accent, special-frame flags, and the landscape layouts. See `tests/results.json` for the list, and `tests/shots/` for screenshots of every layout.
 
 **Not yet tested against the live Scryfall API.** The build environment had no route to scryfall.com, so every test used the stand-in. Before release, deploy to a test URL and try this on a real phone:
 

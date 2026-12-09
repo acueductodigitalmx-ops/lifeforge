@@ -59,6 +59,11 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
 .has-art .art{opacity:1}
 .art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 .art.split img{width:50%}.art.split img+img{left:50%}
+.art img.card{object-fit:contain;padding:54px 8px 56px}
+.art.split img.card{padding:54px 4px 56px}
+.art.split.stack img{width:100%;height:50%}.art.split.stack img+img{left:0;top:50%}
+.art.split.stack img.card{padding:52px 8px 2px}.art.split.stack img.card+img.card{padding:2px 8px 54px}
+.art.split.stack::after{top:calc(50% - 1px);bottom:auto;left:0;right:0;width:auto;height:2px}
 .art.split::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 1px);width:2px;background:var(--c);box-shadow:0 0 12px var(--c)}
 /* scrim: a separate layer over the art for legibility; the image itself is never filtered */
 .scrim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(58% 44% at 50% 52%,rgba(8,6,12,.8),rgba(8,6,12,.36) 75%),linear-gradient(rgba(8,6,12,.6),transparent 24%,transparent 74%,rgba(8,6,12,.65))}
@@ -159,6 +164,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid #f
   .num b{font-size:clamp(36px,min(30cqw,40cqh),120px)}
   .num small{margin-top:0;min-height:0}
   .hit{right:84px}.hit.up{padding-top:6px;align-items:flex-start;justify-content:flex-end;padding-right:8px}.hit.dn{padding-bottom:6px;justify-content:flex-end;padding-right:8px}
+  .art img.card{padding:4px 90px 4px 8px}
   .cmd{inset:42px 84px 4px 6px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
   .cmd h3{display:none}
   .tadd{min-height:48px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-items:center;text-align:left;padding:4px 40px 4px 8px;column-gap:6px}
@@ -423,10 +429,10 @@ async function artSrc(url){
   if(!blob){try{const r=await fetch(url,{mode:'cors'});if(r.ok){blob=await r.blob();idbPut('img',url,blob).catch(()=>{})}}catch(e){}}
   const u=blob?URL.createObjectURL(blob):url;artMem.set(url,u);return u;
 }
-const prefetch=c=>{(c&&c.faces||[]).forEach(f=>{if(f.art)artSrc(f.art).catch(()=>{})})};
+const prefetch=c=>{(c&&c.faces||[]).forEach(f=>{if(f.art)artSrc(f.art).catch(()=>{});if(f.normal)artSrc(f.normal).catch(()=>{})})};
 function artList(p){
   if(p.artUse==='own'&&p.art)return [{src:p.art,remote:false}];
-  const a=(p.cmds||[]).filter(Boolean).map(c=>{const f=face(c);return f&&f.art?{src:f.art,remote:true,artist:f.artist}:null}).filter(Boolean);
+  const a=(p.cmds||[]).filter(Boolean).map(c=>{const f=face(c);return f&&(f.art||f.normal)?{src:f.art||f.normal,art:f.art,normal:f.normal,remote:true,artist:f.artist}:null}).filter(Boolean);
   if(a.length)return p.split&&a.length>1?a.slice(0,2):a.slice(0,1);
   return p.art?[{src:p.art,remote:false}]:[];
 }
@@ -455,24 +461,41 @@ function build(){
 const land=()=>S.n>=5&&innerWidth>innerHeight*1.15;
 const rotOf=i=>land()?(i<(S.n===6?3:2)?180:0):ROT[S.n][i];
 let wasLand=null;
-addEventListener('resize',()=>{if(land()!==wasLand)build()});
+let rzT=null;addEventListener('resize',()=>{if(land()!==wasLand){build();return}clearTimeout(rzT);rzT=setTimeout(()=>{if(typeof paintAll==='function')paintAll()},150)});
 const CROWN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4-3-7-3 7-4.5-4z" fill="currentColor"/></svg>';
 const TORCH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 3 4 5.5 2.5 8H9.5C8 7.5 9 5 12 2zM9 11h6l-1.5 3h-3zM10.5 15h3L13 22h-2z" fill="currentColor"/></svg>';
 const keysFrom=j=>S.players[j].partner?[String(j),j+'b']:[String(j)];
 
+/* Background shape: the art crop is wide (~1.37:1) and the full card is tall (~0.72:1).
+   'auto' shows the whole card in tall panels and the art crop in wide ones, so neither is zoomed far. */
+function artModeFor(el,p,n){
+  const inEl=el.querySelector('.in'),W=inEl.clientWidth||1,H=inEl.clientHeight||1,want=p.artMode||'auto';
+  if(n<2)return {mode:want!=='auto'?want:(H/W>1.15?'card':'art'),lay:'side'};
+  // two commanders: try side-by-side and stacked, and use the pairing whose shape best matches the image
+  const shapes={card:1.39,art:0.73},opts=[];
+  for(const lay of ['side','stack'])for(const mode of ['card','art']){if(want!=='auto'&&want!==mode)continue;
+    const r=lay==='side'?H/(W/2):(H/2)/W;opts.push({lay,mode,fit:Math.abs(Math.log(r/shapes[mode]))})}
+  opts.sort((a,b)=>a.fit-b.fit);return opts[0];
+}
 function paintArt(el,p){
   const list=artList(p),box=el.querySelector('.art'),v=p.view||{x:50,y:35,z:1};
-  const key=list.map(x=>x.src.slice(0,200)+x.src.length).join('|');
+  const am=list.length&&list[0].remote?artModeFor(el,p,list.length):{mode:'art',lay:'side'},mode=am.mode;
+  const pick=x=>!x.remote?x.src:mode==='card'?(x.normal||x.art):(x.art||x.normal);
+  const isCard=x=>x.remote&&pick(x)===x.normal;
+  const key=mode+am.lay+'|'+list.map(x=>{const u=pick(x);return u.slice(0,200)+u.length}).join('|');
+  el.dataset.artmode=mode;
   if(box.dataset.key!==key){
-    box.dataset.key=key;box.innerHTML='';box.classList.toggle('split',list.length>1);
+    box.dataset.key=key;box.innerHTML='';box.classList.toggle('split',list.length>1);box.classList.toggle('stack',list.length>1&&am.lay==='stack');
     for(const x of list){
       const im=new Image();im.alt='';im.decoding='async';im.draggable=false;
       im.addEventListener('error',()=>{im.remove();if(!box.querySelector('img'))el.classList.remove('has-art')});
+      if(isCard(x))im.className='card';
       box.appendChild(im);
-      if(x.remote)artSrc(x.src).then(u=>{if(box.dataset.key===key)im.src=u}).catch(()=>{im.remove()});else im.src=x.src;
+      if(x.remote)artSrc(pick(x)).then(u=>{if(box.dataset.key===key)im.src=u}).catch(()=>{im.remove()});else im.src=x.src;
     }
   }
-  box.querySelectorAll('img').forEach(im=>{im.style.objectPosition=`${v.x}% ${v.y}%`;im.style.transformOrigin=`${v.x}% ${v.y}%`;im.style.transform=v.z>1?`scale(${v.z})`:''});
+  // whole cards are never zoomed, so the artist and copyright line always stays visible
+  box.querySelectorAll('img').forEach(im=>{const card=im.classList.contains('card');im.style.objectPosition=card?'50% 50%':`${v.x}% ${v.y}%`;im.style.transformOrigin=`${v.x}% ${v.y}%`;im.style.transform=!card&&v.z>1?`scale(${v.z})`:''});
   el.classList.toggle('has-art',list.length>0);
   el.classList.toggle('dim',!!p.dim&&list.length>0);
   const arts=[...new Set(list.filter(x=>x.remote&&x.artist).map(x=>x.artist))];
@@ -691,6 +714,8 @@ function seatV(p,i){
     <input class="tx1" data-deck="${i}" maxlength="40" value="${esc(p.deck)}" placeholder="Deck name (optional)" aria-label="Deck name for seat ${i+1}">
     ${cmdRow(i,0)}
     ${p.partner||p.cmds[1]?cmdRow(i,1):''}
+    ${arts.length&&arts[0].remote?`<p class="lbl" style="margin:4px 0 0">Background</p><div class="g3" data-amode="${i}">${[['auto','Auto'],['card','Whole card'],['art','Art only']].map(([k,l])=>`<button data-v="${k}" aria-pressed="${(p.artMode||'auto')===k}">${l}</button>`).join('')}</div>
+      <p class="note" style="margin-top:0">Auto shows the whole card on tall panels and the art on wide ones. Framing and zoom apply to the art.</p>`:''}
     ${arts.length?`<div class="rng"><label for="ax${i}">Left–right</label><input id="ax${i}" type="range" min="0" max="100" value="${v.x}" data-av="${i}:x"></div>
       <div class="rng"><label for="ay${i}">Up–down</label><input id="ay${i}" type="range" min="0" max="100" value="${v.y}" data-av="${i}:y"></div>
       <div class="rng"><label for="az${i}">Zoom</label><input id="az${i}" type="range" min="1" max="2.5" step="0.05" value="${v.z}" data-av="${i}:z"></div>`:''}
@@ -785,7 +810,7 @@ const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>re
 async function cardArt(p){
   const list=artList(p);if(!list.length)return null;
   const out=[];
-  for(const x of list){let u=x.src;if(x.remote){u=await artSrc(x.src).catch(()=>'');if(!u.startsWith('blob:'))return null}out.push({img:await loadImg(u),artist:x.artist||''})}
+  for(const x of list){let u=x.src;if(x.remote){u=await artSrc(x.art||x.src).catch(()=>'');if(!u.startsWith('blob:'))return null}out.push({img:await loadImg(u),artist:x.artist||''})}
   return out;
 }
 function cover(g,img,x,y,w,h,fx,fy,z){const s=Math.max(w/img.width,h/img.height)*(z>1?z:1),sw=w/s,sh=h/s;const sx=(img.width-sw)*(fx/100),sy=(img.height-sh)*(fy/100);g.drawImage(img,sx,sy,sw,sh,x,y,w,h)}
@@ -1037,13 +1062,13 @@ function loadArt(i,file){
 }
 function deckFromSeat(i,id,old){
   const p=S.players[i];
-  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,dim:!!p.dim,pin:p.pin||null,artUse:p.artUse||'cmd',view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
+  return {id,name:(p.deck||'').trim()||(p.cmds[0]?shortName(p.cmds[0]):'')||`Deck ${D.length+1}`,player:p.name,c:p.c,cmds:clone(p.cmds),partner:p.partner,split:p.split,dim:!!p.dim,artMode:p.artMode||'auto',pin:p.pin||null,artUse:p.artUse||'cmd',view:{...p.view},art:p.art,shortcuts:old?old.shortcuts||[]:[]};
 }
 function loadDeck(i,id){
   const p=S.players[i];
   if(!id){p.deckId=null;return}
   const d=D.find(x=>x.id===id);if(!d)return;
-  Object.assign(p,{deckId:d.id,deck:d.name,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,dim:!!d.dim,pin:d.pin||null,artUse:d.artUse||'cmd',view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
+  Object.assign(p,{deckId:d.id,deck:d.name,cmds:clone(d.cmds||[]),partner:!!d.partner,split:d.split!==false,dim:!!d.dim,artMode:d.artMode||'auto',pin:d.pin||null,artUse:d.artUse||'cmd',view:{...(d.view||{x:50,y:35,z:1})},art:d.art||''});
   // the player's name is never replaced by a deck; the deck's accent applies only if this seat has no manual accent and no other seat already uses it
   if(!p.cManual&&d.c!=null&&!S.players.some((o,j)=>o!==p&&o.c===d.c))p.c=d.c;
   p.cmds.forEach(prefetch);
@@ -1093,6 +1118,7 @@ SH.addEventListener('click',e=>{
   if(b=q('[data-col]')){const [i,k]=two(b.dataset.col);S.players[i].c=k;S.players[i].cManual=true;save();paintAll();render();return}
   if(b=q('[data-usename]')){const i=+b.dataset.usename,dk=seatDeck(i);if(dk&&dk.player){S.players[i].name=dk.player;save();paintAll();render()}return}
   if(b=q('[data-dim]')){const p=S.players[+b.dataset.dim];p.dim=!p.dim;save();paint(+b.dataset.dim);render();return}
+  if(b=q('[data-amode] button')){const i=+b.parentNode.dataset.amode;S.players[i].artMode=b.dataset.v;save();paint(i);render();return}
   if(b=q('[data-artuse]')){const [i,w]=b.dataset.artuse.split(':');S.players[+i].artUse=w==='own'?'own':'cmd';save();paint(+i);render();return}
   if(b=q('[data-noart]')){S.players[+b.dataset.noart].artUse='cmd';S.players[+b.dataset.noart].art='';save();paint(+b.dataset.noart);render();return}
   if(b=q('[data-partner]')){const p=S.players[+b.dataset.partner];p.partner=!p.partner;if(!p.partner)p.cmds.length=Math.min(p.cmds.length,1);save();paintAll();render();return}

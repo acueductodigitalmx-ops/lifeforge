@@ -94,8 +94,11 @@ async def main():
             check('Chosen printing is stored with its ID', st['cmds'][0]['id'] == 'a2', st['cmds'][0]['id'])
             check('Accent suggested from colour identity (W → Dawn)', st['c'] == 4, str(st['c']))
             await pg.wait_for_timeout(600)
+            art = await pg.evaluate('''(()=>{const im=document.querySelector('.p[data-i="0"] .art img');return im?{w:im.naturalWidth,src:im.src.slice(0,5),card:im.classList.contains('card')}:null})()''')
+            check('Tall panel (auto) shows the whole card, uncropped', art and art['w'] == 488 and art['card'] and await pg.evaluate("s=>getComputedStyle(document.querySelector(s)).objectFit", '.p[data-i="0"] .art img') == 'contain', json.dumps(art))
+            await pg.click('[data-amode="0"] button[data-v="art"]'); await pg.wait_for_timeout(600)
             art = await pg.evaluate('''(()=>{const im=document.querySelector('.p[data-i="0"] .art img');return im?{w:im.naturalWidth,src:im.src.slice(0,5)}:null})()''')
-            check('art_crop shows on the battlefield panel', art and art['w'] == 626, json.dumps(art))
+            check('"Art only" shows the art_crop on the battlefield panel', art and art['w'] == 626, json.dumps(art))
             await pg.wait_for_timeout(400)
             idb = await pg.evaluate('''new Promise(r=>{const q=indexedDB.open('lifeforge');q.onsuccess=()=>{const c=q.result.transaction('img').objectStore('img').count();c.onsuccess=()=>r(c.result)}})''')
             check('Selected artwork cached locally in IndexedDB (as a blob)', art['src'] == 'blob:' and idb >= 1, f"{idb} cached, img src {art['src']}")
@@ -263,6 +266,10 @@ async def main():
                 await pg.click(f'.seg[data-k=n] button[data-v="{n}"]'); await pg.click('#ng'); await pg.click('#ng')
                 await pg.wait_for_timeout(900)
                 await pg.screenshot(path=f'{OUT}/layout-{n}.png')
+                if n in (4, 2):
+                    sp = await pg.evaluate('''(()=>{const a=document.querySelector('.p[data-i="1"] .art');return {stack:a.classList.contains('stack'),cards:a.querySelectorAll('img.card').length,imgs:a.querySelectorAll('img').length}})()''')
+                    want = {'stack': True, 'cards': 2, 'imgs': 2} if n == 4 else {'stack': True, 'cards': 0, 'imgs': 2}
+                    check(f'{n} players: partner art picks the best fit automatically ({"stacked whole cards" if n == 4 else "stacked art"})', sp == want, json.dumps(sp))
                 probe = await pg.evaluate('''(()=>{const out=[];document.querySelectorAll('.p').forEach(p=>{
                     const up=p.querySelector('.hit.up').getBoundingClientRect(),dn=p.querySelector('.hit.dn').getBoundingClientRect();
                     const cu=document.elementFromPoint(up.x+up.width/2,up.y+up.height/2),cd=document.elementFromPoint(dn.x+dn.width/2,dn.y+dn.height/2);
