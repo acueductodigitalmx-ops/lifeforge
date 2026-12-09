@@ -394,7 +394,7 @@ async function api(url,signal){
     if(wait)await sleep(wait,signal);
     let r;
     try{r=await fetch(url,{signal,headers:{Accept:'application/json'}})}
-    catch(e){if(e.name==='AbortError')throw e;if(hit)return hit.j;throw err(navigator.onLine===false?'offline':'network')}
+    catch(e){if(e.name==='AbortError')throw e;if(attempt<2&&navigator.onLine!==false){await sleep(700*(attempt+1),signal);continue}if(hit)return hit.j;throw err(navigator.onLine===false?'offline':'network')}
     if(r.status===429){if(attempt<2)await sleep(1000*(attempt+1),signal);continue}
     if(r.status===404){const rec={t:Date.now(),j:{object:'list',data:[]}};mem.set(url,rec);return rec.j}
     if(!r.ok){if(hit)return hit.j;throw err('http',String(r.status))}
@@ -407,7 +407,7 @@ async function api(url,signal){
 }
 const msgFor=e=>e.code==='offline'?'You are offline. Search needs a connection; your game keeps working.'
   :e.code==='busy'?'Scryfall is busy right now. Try again in a moment.'
-  :e.code==='network'?'Could not reach Scryfall. You may be offline: check your connection, or upload your own image instead. Your game keeps working.'
+  :e.code==='network'?(/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)?'Could not reach Scryfall after 3 tries. You may be offline: check your connection, or turn off any ad blocker or private DNS that blocks api.scryfall.com. Your game keeps working.':'Search only works in the installed app or at acueductodigitalmx-ops.github.io/lifeforge, not in this preview. Your game keeps working.')
   :'Scryfall returned an error. Try again, or upload your own image instead.';
 function norm(c){
   const top=c.image_uris?[{name:c.name,type:c.type_line,artist:c.artist,img:c.image_uris}]:[];

@@ -404,7 +404,7 @@ async def main():
             check('Offline: app opens from the service worker and play continues', title == 'Lifeforge' and int(l2[3]) == int(l1[3]) - 1)
             check('Offline: cached commander art still shows', len(offline_art) > 0 and all(offline_art), str(offline_art))
             await open_seat(pg, 2)
-            await pg.click('[data-find="2:0"]'); await pg.fill('#q', 'zzzz'); await pg.wait_for_timeout(900)
+            await pg.click('[data-find="2:0"]'); await pg.fill('#q', 'zzzz'); await pg.wait_for_timeout(3200)
             check('Offline: search explains it needs a connection', 'offline' in (await pg.inner_text('#pst')).lower() and 'game keeps working' in (await pg.inner_text('#pst')).lower(), await pg.inner_text('#pst'))
             await pg.fill('#q', 'atraxa'); await pg.wait_for_timeout(900)
             check('Offline: earlier searches still answer from cache', "Atraxa" in await pg.inner_text('#res'))

@@ -322,7 +322,7 @@
  {
   "check": "Shrinking to 2 players and back keeps seat 4's name, deck and art",
   "pass": true,
-  "detail": "{'name': 'Retain Me', 'deckId': 'mxg2ubl8i9lus', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxg2ubl8i9lus', 'cmd': 'a2', 'art': True}"
+  "detail": "{'name': 'Retain Me', 'deckId': 'mxg3aagur23ro', 'cmd': 'a2', 'art': True} \u2192 {'name': 'Retain Me', 'deckId': 'mxg3aagur23ro', 'cmd': 'a2', 'art': True}"
  },
  {
   "check": "Seat bank survives a reload",
@@ -402,7 +402,7 @@
  {
   "check": "Two fingers hold-to-count on two seats at once",
   "pass": true,
-  "detail": "['19', '40', '1', '40'] \u2192 ['19', '40', '8', '47']"
+  "detail": "['19', '40', '1', '40'] \u2192 ['19', '40', '7', '46']"
  },
  {
   "check": "Offline: app opens from the service worker and play continues",
@@ -417,7 +417,7 @@
  {
   "check": "Offline: search explains it needs a connection",
   "pass": true,
-  "detail": "Could not reach Scryfall. You may be offline: check your connection, or upload your own image instead. Your game keeps working."
+  "detail": "Could not reach Scryfall after 3 tries. You may be offline: check your connection, or turn off any ad blocker or private DNS that blocks api.scryfall.com. Your game keeps working."
  },
  {
   "check": "Offline: earlier searches still answer from cache",
@@ -457,7 +457,7 @@
  {
   "check": "Dice and coin",
   "pass": true,
-  "detail": "d20: 15 / Coin: Heads"
+  "detail": "d20: 20 / Coin: Tails"
  },
  {
   "check": "Last one standing is detected and offers the recap",
